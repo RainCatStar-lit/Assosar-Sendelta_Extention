@@ -4,6 +4,20 @@
 
 当前为 **2.0 壳子阶段**：扩展会在校宝任务、日程、成绩、考勤、考试等页面全屏接管，提供模块导航、设置和皮肤；**作业模块可用**，日程/成绩/考勤/资料库/考试/测评暂为占位或跳转校宝，问卷直接跳转校宝页面。
 
+## 界面预览
+
+### 当前发布版（`main` · 0.7.1-beta.1）
+
+![当前发布版：Assosar 工作台（合成示例数据）](docs/images/current-main-0.7.1.png)
+
+> 这是现在 `main` 上的轻量发布版：全屏接管壳子 + 作业流程 + 设置/皮肤；其他模块暂为占位或跳转。下载即用，安装步骤见下方。
+
+### 开发中预览（`preview/assosar-a` 分支）
+
+![开发中预览：Assosar A 首页（合成示例数据）](docs/images/preview-assosar-a.png)
+
+> 开发中预览来自贡献者 **AtheNoctua** 的 PR #4（<https://github.com/RainCatStar-lit/Assosar-Sendelta_Extention/pull/4>），包含课表、动态成绩、考勤、资料库、液态玻璃外观与学习助手等探索，目前仍有交互细节（如滚动、翻页过渡动画）待打磨，**不作为正式发布包**。想试用请切到 `preview/assosar-a` 分支查看/构建：<https://github.com/RainCatStar-lit/Assosar-Sendelta_Extention/tree/preview/assosar-a>；相关提交保留原作者 AtheNoctua 的署名，后续更新以其 fork / PR 为准。
+
 ## 下载
 
 - 安装包：[releases/assosar-0.7.1-beta.1.zip](releases/assosar-0.7.1-beta.1.zip)
