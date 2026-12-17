@@ -2,6 +2,8 @@
 
 适配 Sendelta 校宝学生端的独立内测版。基于 RaincatSky 的 Assosar 0.7.1-beta.1 改编，非学校、Apple 或原作者的官方发布。
 
+> 本预览由贡献者 **AtheNoctua** 在 PR #4 中开发（fork：<https://github.com/AtheNoctua/Assosar-Sendelta_Extention>，PR：<https://github.com/RainCatStar-lit/Assosar-Sendelta_Extention/pull/4>）。维护者将快照同步到上游 `preview/assosar-a` 分支供共同查看，提交作者保留为原贡献者；后续更新以贡献者的 fork / PR 为准。
+
 ## 界面预览
 
 ![Assosar A 首页，课程、作业和成绩均为合成示例](docs/assosar-a-home.png)
