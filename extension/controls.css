@@ -1,0 +1,258 @@
+/* A separate controls layer. Wallpaper, content and interactive surfaces remain independent. */
+body {
+  --lens-fill:light-dark(#ffffff63,#e3efff0d);
+  --lens-hover:light-dark(#ffffff95,#e3f1ff21);
+  --lens-rim:light-dark(#526b931e,#f2f8ff30);
+  --lens-peak:light-dark(#fffe,#f5fbff63);
+  --lens-base:light-dark(#ffffff70,#e3eeff21);
+  --lens-shadow:light-dark(#1b386a14,#02092330);
+  --lens-highlight:light-dark(#fff9,#f1faff17);
+  --lens-shade:light-dark(#cbedff13,#afdfff0a);
+  --lens-blur:blur(13px) saturate(158%) brightness(1.035);
+  --lens-layer:light-dark(#f6faffad,#26334da8);
+  --lens-focus:light-dark(#0065d1,#99d5ff);
+  --lens-accent:#0065d9;
+}
+body[data-skin=pine] { --lens-accent:#006956 }
+
+/* The fixed wallpaper can be bright on one side and dark on the other.
+   Only change the ink. Keep the user's selected card tint and wallpaper intact. */
+body.has-bg:has(#sheet[data-wall-ink=dark]) :is(#spotlight,#preview,#toast),
+body.has-bg :is(#sheet,#sidebar)[data-ink=dark],
+body.has-bg #sheet[data-wall-ink=dark] :is(#topbar,.task-toolbar,.tools-heading,.footer,.view-settings>p,.ac-root>.ac-bar) { color-scheme:light }
+body.has-bg:has(#sheet[data-wall-ink=light]) :is(#spotlight,#preview,#toast),
+body.has-bg :is(#sheet,#sidebar)[data-ink=light],
+body.has-bg #sheet[data-wall-ink=light] :is(#topbar,.task-toolbar,.tools-heading,.footer,.view-settings>p,.ac-root>.ac-bar) { color-scheme:dark }
+body.has-bg:has(#sheet[data-wall-ink]) :is(#spotlight,#preview,#toast),
+body.has-bg :is(#sheet,#sidebar)[data-ink],
+body.has-bg #sheet[data-wall-ink] :is(#topbar,.task-toolbar,.tools-heading,.footer,.view-settings>p,.ac-root>.ac-bar) {
+  --ink:light-dark(#101c31,#f7faff);--muted:light-dark(#34435a,#cdd9ee);
+  --blue:light-dark(#004fa8,#91cfff);--green:light-dark(#00623b,#75f1bd);
+  --red:light-dark(#aa1825,#ffa39c);--orange:light-dark(#853c00,#ffca86);
+  --line:color-mix(in srgb,var(--ink) 15%,transparent);
+  --soft:color-mix(in srgb,var(--ink) 7%,transparent);
+  --tint:color-mix(in srgb,var(--blue) 14%,transparent);
+  --float-shadow:0 1px 3px light-dark(#fffc,#0009),0 0 9px light-dark(#fffa,#07122e96);
+  color:var(--ink);
+}
+body.has-bg #sidebar { --blue:light-dark(#005bbb,#87caff) }
+body.has-bg :is(#sidebar,#sheet) { --lens-blur:blur(12px) saturate(136%) brightness(1.04) }
+body.has-bg #sheet .ac-board .ac-chip {
+  background:color-mix(in srgb,var(--tone) 14%,var(--lens-fill));
+  backdrop-filter:blur(10px);
+}
+body.has-bg #sheet .ac-board .ac-chip:is(:hover,.ac-current) {
+  background:color-mix(in srgb,var(--tone) 24%,var(--lens-fill));
+}
+body.has-bg #sheet .view-settings>p { color:var(--muted) }
+
+/* A backdrop filter on an ancestor would prevent its controls sampling the
+   wallpaper. Paint the frost behind the controls instead. Scroll containers
+   retain their own background so the frost never scrolls out of view. */
+body.has-bg[data-refraction]:not([data-clear-cards]) :is(
+  .a-block:not(.a-next),#shell-view-assignments .list-card,
+  .ac-root :is(.ac-panel,.ac-focus,.ac-message,.ac-agenda)
+) {
+  position:relative;isolation:isolate;backdrop-filter:none;
+  &::before {
+    content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+    border-radius:inherit;backdrop-filter:var(--glass-filter,blur(15px) saturate(135%));
+    opacity:clamp(.42,calc(.32 + var(--card-mask,.3) * .92),1);
+  }
+}
+
+/* Built-in course artwork follows the chosen skin independently of the wallpaper. */
+body .home-grid .a-next { color-scheme:light }
+body[data-skin=midnight] .home-grid .a-next { color-scheme:dark }
+@media (prefers-color-scheme:dark) {
+  body:not([data-skin]) .home-grid .a-next { color-scheme:dark }
+}
+
+/* Only actions and fields get a lens. Rows, links and search results stay flat.
+   Use inset edges so the control geometry and keyboard focus ring don't move. */
+body :is(
+  #sidebar #find, #sidebar .nav-item:is(:hover,[aria-current=page],[aria-pressed=true]),
+  .round, .a-next .a-more, .a-next .a-countdown,
+  .view-settings button, .disconnected button, #preview button,
+  #shell-view-assignments button:not(.task-row), #shell-view-assignments #search,
+  .view-cloud button:not(.file-title), .study-grid button:not(.plan-task,.plan-other,.study-limits button),
+  .ac-root button:not(.ac-chip,.ac-date,.ac-att-row,.ac-link),
+  select, input:is([type=search],[type=time],[type=password],[type=number]):not(#query),
+  textarea,.notice-chips input + span
+) {
+  --lens:1;
+  --surface:var(--lens-fill);
+  --glint:var(--lens-highlight);
+  --edge:var(--lens-rim);
+  border-color:transparent;
+  border-radius:999px;
+  background:
+    radial-gradient(ellipse 80px 40px at var(--glint-x,18%) var(--glint-y,-10%),var(--glint),transparent),
+    linear-gradient(154deg,#fff1,transparent 43%,var(--lens-shade) 85%,#fff1),
+    var(--surface);
+  background-origin:border-box;
+  backdrop-filter:var(--lens-blur);
+  &[data-optics] {
+    --optical-softness:blur(.85px) saturate(128%) brightness(1.04);
+    backdrop-filter:var(--rim-filter) var(--optical-softness);
+    body[data-no-refraction] & { backdrop-filter:var(--optical-softness) }
+  }
+  box-shadow:
+    inset 0 0 0 1px var(--edge), inset 0 1px 0 var(--lens-peak),
+    inset 0 -1px .5px var(--lens-base), 0 2px 6px var(--lens-shadow);
+  transition:transform .26s cubic-bezier(.2,.9,.28,1.32),background-color .18s,box-shadow .18s,color .18s;
+  &:is(textarea) { border-radius:17px }
+  &:is(#find,input,select,textarea,.notice-chips span) { color:var(--ink) }
+  &:is(#find,#search,.view-cloud input) { padding-inline:15px }
+  &:is(.nav-item) { --surface:color-mix(in srgb,var(--blue) 16%,transparent); color:var(--ink) }
+  &:is(.a-more,.a-countdown) { color:inherit }
+  &:is(.primary,.chip[aria-pressed=true],.notice-chips input:checked + span) {
+    --surface:color-mix(in srgb,var(--lens-accent) 91%,transparent);
+    --edge:#d4ebff4f;--glint:#e2f6ff29;
+    color:white;text-shadow:0 1px 3px #00317752;
+  }
+  &:is(.round,.task-actions button)[aria-pressed=true] {
+    --surface:color-mix(in srgb,var(--blue) 22%,transparent);
+    --edge:color-mix(in srgb,var(--blue) 42%,transparent);color:var(--ink);
+  }
+  &:is(input,select,textarea):invalid { border-color:var(--red) }
+  &:focus-visible { outline:2px solid var(--lens-focus);outline-offset:3px }
+  &:active:not(:disabled,textarea,input,select) { transform:scale(.966);transition-duration:.09s }
+  @media (hover:hover) {
+    &:hover:not(:disabled) {
+      --glint:light-dark(#ffffffe6,#eefaff38);
+      --edge:light-dark(#647fa433,#e8f6ff57);
+      background-color:var(--lens-hover);
+    }
+    &:is(.primary,.chip[aria-pressed=true],.notice-chips input:checked + span):hover {
+      background-color:var(--lens-accent);--glint:#e4f8ff3d;
+    }
+  }
+}
+#shell-view-assignments .task-search { position:relative }
+#shell-view-assignments .task-search svg {
+  position:absolute;top:50%;left:13px;transform:translateY(-50%);z-index:1;
+  width:16px;height:16px;pointer-events:none;color:var(--muted);
+}
+body #shell-view-assignments .task-search #search[type=search] { padding-left:37px }
+body #sidebar .nav-item { border-radius:999px }
+body #sidebar #find { gap:5px;min-height:40px }
+body #sidebar #find kbd { opacity:.8 }
+body #sidebar #brand:hover,body .a-more:not(.a-next .a-more):hover { background:transparent }
+body :is(input,textarea)::placeholder { color:color-mix(in srgb,var(--ink) 68%,transparent);opacity:1 }
+body select option { color:CanvasText;background:Canvas }
+body .notice-chips input + span { pointer-events:none }
+body .notice-chips label:hover input:not(:checked) + span { --surface:var(--lens-hover) }
+body .sort-row button {
+  flex:none;width:32px;height:32px;display:inline-grid;place-items:center;padding:0;
+}
+.sort-row button:first-of-type svg { transform:rotate(-90deg) }
+.sort-row button:last-of-type svg { transform:rotate(90deg) }
+.sort-row button:disabled { opacity:.36 }
+body #shell-view-assignments :is(.task-actions button,#reload-detail,.syncbar button,.queue button) { color:var(--ink) }
+body #shell-view-assignments :is(.attachments li,.queue li,#drop):not(:hover,:focus-within,[data-active=true]) { background:var(--lens-fill) }
+body #shell-view-assignments .task-row:hover:not([aria-current=true]) { background:var(--lens-hover) }
+body #shell-view-assignments .submission {
+  background:color-mix(in srgb,var(--lens-layer) 68%,var(--lens-fill));border-radius:17px;
+  box-shadow:inset 0 1px var(--lens-peak),0 -2px 14px var(--lens-shadow);
+}
+body #shell-view-assignments .task-actions button[aria-pressed=true] { font-weight:650 }
+body #shell-view-assignments button.danger { color:var(--red) }
+
+/* A search panel needs more diffusion than the single-line launcher. */
+body :is(#spotlight,#preview,#toast),body #alert-bar {
+  background:linear-gradient(142deg,#fff1,transparent 55%),var(--lens-layer);
+  color:var(--ink);border:1px solid var(--lens-rim);
+  box-shadow:inset 0 1px var(--lens-peak),inset 0 -1px var(--lens-base),0 18px 56px #0815322b;
+  backdrop-filter:blur(32px) saturate(165%);
+}
+body #alert-bar { color:var(--orange) }
+body dialog::backdrop,body #scrim { background:#13223824;backdrop-filter:blur(4px) }
+body #spotlight { border-radius:28px;padding:10px }
+body:not([data-no-refraction]) #spotlight[data-optics] {
+  backdrop-filter:var(--rim-filter) saturate(150%);
+}
+#spotlight .spot-head {
+  display:flex;align-items:center;gap:10px;padding:0 9px 6px 13px;
+  border-bottom:1px solid color-mix(in srgb,var(--ink) 13%,transparent);
+}
+#spotlight #query { flex:1;padding-inline:0;min-width:0;color:var(--ink);background:transparent }
+#spotlight .spot-head:has(#query:focus-visible) {
+  border-bottom-color:color-mix(in srgb,var(--lens-focus) 60%,transparent);
+}
+#spotlight #spot-close {
+  flex:none;padding:6px 10px;border:0;border-radius:999px;color:var(--blue);
+  background:transparent;box-shadow:none;font-size:14px;
+}
+#spotlight #spot-close:hover { background:var(--tint) }
+#spotlight .result .muted { max-width:clamp(80px,27vw,172px) }
+#spotlight .result { border-radius:15px;color:var(--ink) }
+#spotlight .result svg { color:var(--blue) }
+#spotlight .result:hover { background:var(--lens-fill) }
+#spotlight .result.selected { background:color-mix(in srgb,var(--blue) 19%,transparent);box-shadow:inset 0 1px var(--lens-rim) }
+#spotlight .muted { color:color-mix(in srgb,var(--ink) 76%,transparent) }
+#preview .file-body { background:var(--lens-fill) }
+@media (max-width:800px) {
+  body #sidebar { background:var(--lens-layer);backdrop-filter:blur(32px) saturate(150%) }
+  #spotlight #query { font-size:16px }
+}
+
+/* Translucent switches and sliders. Keep native keyboard and focus behavior. */
+body .notice-options .notice-row > .notice-toggle {
+  backdrop-filter:var(--lens-blur);
+  background:linear-gradient(165deg,#fff2,transparent 65%),color-mix(in srgb,var(--ink) 17%,transparent);
+  box-shadow:inset 0 1px 2px #12234133,inset 0 -1px var(--lens-peak),0 0 0 1px var(--lens-rim);
+  transition:background-color .2s;
+}
+body .notice-options .notice-row > .notice-toggle:checked {
+  background-color:light-dark(#13b568e6,#30d985d9);
+}
+body .notice-options .notice-row > .notice-toggle::before {
+  background:linear-gradient(155deg,white,#ffffffce 70%,white);
+  box-shadow:inset 0 0 0 1px #fffd,inset 0 -1px 3px #adc8e655,0 1px 4px #0c183446;
+  transition:transform .27s cubic-bezier(.18,.87,.33,1.25);
+}
+body .glass-options input[type=range] {
+  appearance:none;border:0;background:transparent;height:30px;
+}
+.glass-options input::-webkit-slider-runnable-track {
+  height:7px;border-radius:20px;
+  background:linear-gradient(to right,var(--blue) var(--filled),transparent var(--filled)),color-mix(in srgb,var(--ink) 15%,transparent);
+  box-shadow:inset 0 1px 1px #12234126,0 1px var(--lens-peak);
+}
+.glass-options input::-webkit-slider-thumb {
+  appearance:none;width:30px;height:20px;margin-top:-6.5px;border-radius:20px;
+  background:linear-gradient(170deg,#fff,#f5faffda);border:1px solid #fffe;
+  box-shadow:0 1px 6px #0d203945,inset 0 -1px 2px #adbfda45;
+  transition:transform .18s;
+}
+.glass-options input:active::-webkit-slider-thumb { transform:scale(1.09) }
+@media (forced-colors:none) {
+  body input[type=checkbox]:not(.notice-toggle,.notice-chips input) {
+    appearance:none;display:inline-grid;place-items:center;border-radius:5px;
+    border:1px solid color-mix(in srgb,var(--ink) 38%,transparent);
+    background:var(--lens-fill);box-shadow:inset 0 1px var(--lens-peak);
+    &:checked { background:var(--lens-accent);border-color:#c6e7ff59 }
+    &:checked::before {
+      content:"";width:4px;height:8px;border:solid white;border-width:0 2px 2px 0;
+      transform:translateY(-1px) rotate(45deg);
+    }
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  body button:active:not(:disabled),body .notice-chips span:active,
+  .glass-options input:active::-webkit-slider-thumb { transform:none!important;transition:none }
+}
+@media (prefers-reduced-transparency:reduce),(prefers-contrast:more) {
+  body,body[data-skin],body.has-bg :is(#sidebar,#sheet) {
+    --lens-fill:Canvas;--lens-layer:Canvas;--lens-hover:Canvas;
+    --lens-rim:color-mix(in srgb,CanvasText 48%,transparent);--lens-blur:none;
+  }
+  body :is(#spotlight,#preview,#toast) { backdrop-filter:none }
+}
+@media (forced-colors:active) {
+  body .notice-options .notice-row > .notice-toggle,body .glass-options input[type=range] { appearance:auto }
+  body .notice-options .notice-row > .notice-toggle::before { display:none }
+  body :is(button,input,textarea,select,.notice-chips span) { border:1px solid ButtonText }
+  body :is(.chip[aria-pressed=true],.notice-chips input:checked + span) { outline:2px solid Highlight }
+}

@@ -81,3 +81,13 @@ test('module order changes swap neighbours and ignore boundaries', () => {
   assert.deepEqual(orderedModules(moved).slice(0, 2).map(module => module.id), ['schedule', 'assignments']);
   assert.ok(SKINS.some(skin => skin.id === 'midnight'));
 });
+
+test('wallpaper mask and card opacity persist independently, including zero', () => {
+  const store=memoryStorage();
+  savePrefs({background:{glass:0,scrim:.75}},store);
+  assert.equal(loadPrefs(store).background.glass,0);
+  assert.equal(loadPrefs(store).background.scrim,.75);
+  assert.equal(normalizePrefs({background:{scrim:0}}).background.glass,.30);
+  assert.equal(normalizePrefs({background:{glass:-1}}).background.glass,0);
+  assert.equal(normalizePrefs({background:{glass:1.5}}).background.glass,1);
+});

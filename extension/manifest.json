@@ -1,14 +1,60 @@
 {
   "manifest_version": 3,
-  "name": "Assosar 作业工作台",
-  "version": "0.7.1",
-  "version_name": "0.7.1-beta.1",
-  "description": "查看和整理校宝作业，保存草稿、上传下载附件，并在确认后直接正式提交支持的作业。",
-  "permissions": ["downloads", "alarms", "storage"],
-  "optional_permissions": ["notifications"],
-  "host_permissions": ["https://sendeltastudent.schoolis.cn/*"],
-  "action": { "default_title": "打开 Assosar 作业工作台" },
-  "background": { "service_worker": "launcher.js", "type": "module" },
-  "content_scripts": [{"matches": ["https://sendeltastudent.schoolis.cn/*"], "js": ["school-panel.js"]}],
-  "web_accessible_resources": [{"resources": ["workspace.html"], "matches": ["https://sendeltastudent.schoolis.cn/*"]}]
+  "name": "Assosar A · 学习空间",
+  "version": "0.8.3",
+  "version_name": "0.8.3-a.1",
+  "description": "今日课表、作业、动态成绩、考勤与资料库。非官方独立分支，作业需核对后提交。",
+  "permissions": [
+    "downloads",
+    "alarms",
+    "storage"
+  ],
+  "optional_permissions": [
+    "notifications"
+  ],
+  "host_permissions": [
+    "https://sendeltastudent.schoolis.cn/*"
+  ],
+  "action": {
+    "default_title": "打开 Assosar A",
+    "default_icon": {
+      "16": "icon-16.png",
+      "32": "icon-32.png",
+      "48": "icon-48.png",
+      "128": "icon-128.png"
+    }
+  },
+  "background": {
+    "service_worker": "launcher.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://sendeltastudent.schoolis.cn/*"
+      ],
+      "js": [
+        "school-panel.js"
+      ]
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "workspace.html"
+      ],
+      "matches": [
+        "https://sendeltastudent.schoolis.cn/*"
+      ]
+    }
+  ],
+  "optional_host_permissions": [
+    "https://api.deepseek.com/*"
+  ],
+  "icons": {
+    "16": "icon-16.png",
+    "32": "icon-32.png",
+    "48": "icon-48.png",
+    "128": "icon-128.png"
+  }
 }

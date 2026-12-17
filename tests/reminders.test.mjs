@@ -21,8 +21,9 @@ function event() {
 }
 
 async function mock({ disk = {}, alarms = new Map(), granted = false, active = new Map() } = {}) {
-  const notices = [], tabs = [], reads = [];
-  const cfg = { granted, account: 'student-A', items: [], error: undefined, afterItems: undefined, failNotice: false };
+  const notices = [], tabs = [], reads = [], badges = [];
+  const cfg = { granted, account: 'student-A', items: [], error: undefined, afterItems: undefined, failNotice: false,
+    time: now, semester: 'semester-secret', scores: [], schedule: [] };
   const notifications = {
     onClicked: event(),
     create: async (id, notification) => {
@@ -47,6 +48,7 @@ async function mock({ disk = {}, alarms = new Map(), granted = false, active = n
     permissions: { contains: async () => cfg.granted, onAdded: event(), onRemoved: event() },
     get notifications() { return cfg.granted ? notifications : undefined; },
     tabs: { create: async tab => tabs.push(tab) },
+    action: { setBadgeText: async ({ text }) => badges.push(text) },
   };
   const school = {
     getAccount: async () => {
@@ -57,10 +59,20 @@ async function mock({ disk = {}, alarms = new Map(), granted = false, active = n
     getAssignments: async () => {
       reads.push('assignments');
       if (cfg.afterItems) await cfg.afterItems();
-      return { semester: { id: 'semester-secret', name: 'Private semester' }, items: cfg.items };
+      return { semester: { id: cfg.semester, name: 'Private semester' }, items: cfg.items };
+    },
+    loadSchedule: async offset => {
+      reads.push('schedule:' + offset);
+      if (cfg.scheduleError) throw cfg.scheduleError;
+      if (cfg.afterSchedule) await cfg.afterSchedule();
+      return cfg.schedule;
+    },
+    loadScores: async semester => {
+      reads.push('scores:' + semester);
+      return cfg.scores;
     },
   };
-  await registerReminders(browser, school, () => now);
+  await registerReminders(browser, school, () => cfg.time);
   const enablePermission = () => {
     cfg.granted = true;
     browser.permissions.onAdded.send({ permissions: ['notifications'] });
@@ -70,14 +82,15 @@ async function mock({ disk = {}, alarms = new Map(), granted = false, active = n
     active.clear(); // Chromium removes notification access when the optional grant disappears.
     await Promise.all(browser.permissions.onRemoved.send({ permissions: ['notifications'] }));
   };
-  function message(type, account = 'student-A', enabled, source = sender) {
+  function message(type, account = 'student-A', enabled, source = sender, details = {}) {
     return new Promise(resolve => {
-      const responses = browser.runtime.onMessage.send({ type: `reminders:${type}`, account, enabled }, source, resolve);
+      const responses = browser.runtime.onMessage.send({ type: `reminders:${type}`, account, enabled, ...details }, source, resolve);
       if (!responses.includes(true)) resolve(undefined);
     });
   }
   const poll = (name = REMINDER_ALARM) => Promise.all(browser.alarms.onAlarm.send({ name }));
-  return { disk, alarms, active, cfg, notices, tabs, reads, browser, notifications, enablePermission, disablePermission, message, poll };
+  const configure = (options, count, account = 'student-A') => message('configure', account, undefined, sender, { options, count });
+  return { disk, alarms, active, cfg, notices, tabs, reads, badges, browser, notifications, enablePermission, disablePermission, message, configure, poll };
 }
 
 test('MV3 wiring uses an opt-in notification permission and a valid local PNG', async () => {
@@ -87,7 +100,7 @@ test('MV3 wiring uses an opt-in notification permission and a valid local PNG', 
   assert.deepEqual(manifest.optional_permissions, ['notifications']);
   assert.ok(manifest.permissions.includes('alarms') && manifest.permissions.includes('storage'));
   assert.ok(!manifest.permissions.includes('notifications'));
-  const icon = await readFile(new URL('../extension/reminder-icon.png', import.meta.url));
+  const icon = await readFile(new URL('../extension/icon-128.png', import.meta.url));
   assert.equal(icon.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
 });
 
@@ -134,7 +147,7 @@ test('verified first poll baselines only new tasks; counts and deadline dedup pe
   assert.deepEqual(first.reads, ['account', 'assignments', 'account']);
   assert.deepEqual(first.notices, [{
     id: REMINDER_NOTIFICATION, type: 'basic', title: '校宝作业提醒',
-    iconUrl: `${origin}reminder-icon.png`, message: '1 项未提交作业将在 24 小时内截止',
+    iconUrl: `${origin}icon-128.png`, message: '1 项未提交作业将在 24 小时内截止',
   }]);
   const h = await mock({ disk: first.disk, granted: true });
   assert.ok(h.alarms.has(REMINDER_ALARM)); // A new browser lifetime lost the alarm, but not storage.
@@ -226,4 +239,116 @@ test('deadline parser honors explicit offsets, implicit CST, and the end of date
   for (const value of ['', '2026-02-30', '2026-09-01T24:00:00', 'next Wednesday', null]) {
     assert.ok(Number.isNaN(deadlineTime(value)), String(value));
   }
+});
+
+test('takeover accepts trusted options, badge is local and opt-in, unknown fields discarded, accounts separate', async () => {
+  const h = await mock();
+  const takeover = { ...sender, url: sender.url + '#takeover' };
+  const before = await h.message('options', 'student-A', undefined, takeover);
+  assert.equal(before.enabled, false);
+  assert.equal(before.options.badge, false);
+  assert.equal(before.options.schedule, false);
+  assert.equal(before.options.scores, false);
+  const { options } = await h.configure({ badge: true, hours: [0, 1, 3, 3, 999], arbitrary: 'Private detail' }, 3);
+  assert.equal(h.badges.at(-1), '3');
+  assert.deepEqual(options.hours, [1, 3]);
+  assert.equal((await h.message('options', 'student-B')).options.badge, false);
+  assert.doesNotMatch(JSON.stringify(h.disk), /Private/);
+  await h.message('badge', 'student-A', undefined, takeover, { count: 200 });
+  assert.equal(h.badges.at(-1), '99+');
+  await h.message('badge', null, undefined, takeover, { count: 1 });
+  assert.equal(h.badges.at(-1), '');
+  await h.poll();
+  assert.deepEqual(h.reads, []);
+  assert.equal(h.alarms.size, 0);
+});
+
+test('multiple due windows collapse, retain nearest on delayed polls, and graded work only notifies on transitions', async () => {
+  const h = await mock({ granted: true });
+  await h.message('set', 'student-A', true);
+  await h.configure({ hours: [1, 3, 12, 24], graded: true, fresh: false, badge: true });
+  h.cfg.items = [
+    pending('active', '2026-09-01 20:45'),
+    { ...pending('checked'), learningTaskState: 4 },
+    { ...pending('reviewing'), learningTaskState: 5 }
+  ];
+  await h.poll();
+  assert.equal(h.badges.at(-1), '1');
+  assert.equal(h.notices[0].message, '1 项未提交作业将在 12 小时内截止');
+  h.cfg.items[2].learningTaskState = 4;
+  h.cfg.items.push(pending('future', '2026-10-01'));
+  h.cfg.time = Date.parse('2026-09-01T19:45:00+08:00');
+  await h.poll();
+  assert.equal(h.badges.at(-1), '2');
+  assert.equal(h.notices.at(-1).message, '1 项作业已批改；1 项未提交作业将在 1 小时内截止');
+  await h.poll();
+  assert.equal(h.notices.length, 2);
+  h.cfg.time = Date.parse('2026-09-01T21:00:00+08:00');
+  await h.poll();
+  assert.equal(h.notices.length, 2);
+});
+
+test('quiet hours defer overnight, daily count follows UTC+8 and survives restart', async () => {
+  const h = await mock({ granted: true });
+  await h.message('set', 'student-A', true);
+  await h.configure({ digest: true, digestAt: '07:00', quiet: true, quietFrom: '22:00', quietTo: '08:00', hours: [] });
+  h.reads.length = 0;
+  for (const t of ['2026-09-01T22:00:00+08:00', '2026-09-02T07:59:59+08:00']) {
+    h.cfg.time = Date.parse(t);
+    await h.poll();
+  }
+  assert.deepEqual(h.reads, []);
+  h.cfg.items = [pending('late', '2026-09-01'), pending('soon', '2026-09-02'), pending('later', '2026-09-03')];
+  h.cfg.time += 1000;
+  await h.poll();
+  assert.match(h.notices[0].message, /待交 3 项，今天剩余 1 项到期，逾期 1 项/);
+  const restarted = await mock({ granted: true, disk: h.disk });
+  restarted.cfg.items = h.cfg.items;
+  restarted.cfg.time = h.cfg.time + 60000;
+  await restarted.poll();
+  assert.equal(restarted.notices.length, 0);
+  restarted.cfg.time += 86400000;
+  await restarted.poll();
+  assert.match(restarted.notices[0].message, /逾期 2 项/);
+});
+
+test('optional score and timetable comparisons ignore order, isolate errors and reset each term or week', async () => {
+  const h = await mock({ granted: true });
+  await h.message('set', 'student-A', true);
+  await h.configure({ scores: true, schedule: true, hours: [] });
+  h.cfg.schedule = [{ name: 'Private course', start: 800, end: 900, teacher: 'Private teacher' }];
+  h.cfg.scores = [{ id: 'Private subject', score: 89.1253 }, { id: 'Private test', score: 55 }];
+  await h.poll();
+  assert.ok(h.reads.includes('schedule:0'));
+  assert.ok(h.reads.includes('scores:semester-secret'));
+  h.cfg.scores.reverse();
+  await h.poll();
+  assert.equal(h.notices.length, 0);
+  h.cfg.scores[0].score++;
+  h.cfg.schedule[0].start++;
+  await h.poll();
+  assert.equal(h.notices.at(-1).message, '学期成绩有更新；本周课表有变动');
+  assert.doesNotMatch(JSON.stringify([h.disk, h.notices]), /Private|semester-secret|89\.1253/);
+  h.cfg.scheduleError = { code: 'network' };
+  h.cfg.items = [pending('new', '2026-10-01')];
+  await h.poll();
+  assert.equal(h.notices.at(-1).message, '1 项新作业');
+  h.cfg.scheduleError = null;
+  h.cfg.semester = 'semester-2';
+  h.cfg.time += 7 * 86400000;
+  h.cfg.scores[0].score++;
+  h.cfg.schedule[0].start++;
+  await h.poll();
+  assert.equal(h.notices.length, 2);
+  const saved = structuredClone(h.disk);
+  h.cfg.scores[0].score++;
+  h.cfg.afterSchedule = () => { h.cfg.account = 'student-B'; };
+  await h.poll();
+  assert.equal(h.notices.length, 2);
+  assert.deepEqual(h.disk, saved);
+  h.cfg.afterSchedule = null;
+  h.cfg.account = 'student-A';
+  await h.configure({ scores: false, schedule: false });
+  assert.equal(h.disk[REMINDER_KEY].scores, undefined);
+  assert.equal(h.disk[REMINDER_KEY].schedule, undefined);
 });

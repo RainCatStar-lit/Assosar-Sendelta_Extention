@@ -30,7 +30,7 @@ function looksLikeLogin(value) {
   return /(?:请\s*(?:先|重新)?\s*登[录陆]|未\s*登[录陆]|登[录陆].{0,12}(?:失效|过期|超时)|会话.{0,12}(?:失效|过期|超时)|\b(?:unauthori[sz]ed|unauthenticated|not logged in|session expired|login required|sign[ -]?in|log[ -]?in)\b)/i.test(value);
 }
 
-async function request(path, { query, body, headers, timeout = READ_TIMEOUT, diagnostic } = {}) {
+export async function request(path, { query, body, headers, timeout = READ_TIMEOUT, diagnostic } = {}) {
   const url = new URL(path, SITE);
   if (query) url.search = new URLSearchParams(query).toString();
   const controller = new AbortController();
@@ -102,7 +102,7 @@ function dateOnly(value) {
   return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === day ? day : '';
 }
 
-async function currentSemester() {
+export async function currentSemester() {
   const data = await request('/api/School/GetSchoolSemesters');
   if (!Array.isArray(data)) throw formatError();
   // The school's calendar dates are in China Standard Time (UTC+8), not the client time zone.
@@ -144,10 +144,10 @@ export async function getAssignments() {
       items.push({ id: rowId, name: text(row.name), subjectName: text(row.subjectName), endTime: text(row.endTime), learningTaskState: state });
     }
     if (total != null) {
-      if (items.length === total) return { semester: { id, name }, items, updatedAt: Date.now() };
+      if (items.length === total) return { semester: { id, name, begin, end }, items, updatedAt: Date.now() };
       if (items.length > total || seen.size === seenBefore) throw formatError();
     } else if (data.list.length < PAGE_SIZE) {
-      return { semester: { id, name }, items, updatedAt: Date.now() };
+      return { semester: { id, name, begin, end }, items, updatedAt: Date.now() };
     } else if (seen.size === seenBefore) {
       throw formatError();
     }
@@ -186,7 +186,10 @@ export async function getAssignment(id) {
       if (url) attachments.push({ name: text(doc.name).trim() || '未命名附件', url, kind });
     }
   }
-  return { title, description: text(data.content ?? data.description), attachments };
+  return { title, description: text(data.content ?? data.description), attachments,
+    ...(text(data.comment) && { teacherComment: text(data.comment) }),
+    ...(+data.learningTaskState === 4 && Number.isFinite(data.score) && { score: data.score, totalScore: data.totalScore })
+  };
 }
 
 export async function uploadAttachment(file, diagnostic) {

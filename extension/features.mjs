@@ -6,21 +6,22 @@ export const STORAGE_KEY = 'assosar-shell-prefs-v1';
 
 export const MODULES = [
   { id: 'assignments', name: '作业', en: 'ASSIGNMENTS', description: '找作业、写答案、核对后交给学校。', status: 'ready', route: '#!/task/list', externalUrl: 'https://sendeltastudent.schoolis.cn/Home#!/task/list' },
-  { id: 'schedule', name: '日程', en: 'SCHEDULE', description: '课程表与校历，按周查看课程、活动与日常安排。', status: 'pending', route: '#!/schedule', externalUrl: 'https://sendeltastudent.schoolis.cn/Home#!/schedule' },
-  { id: 'scores', name: '成绩', en: 'SCORES', description: '动态成绩、学期科目表现与 GPA 设置。', status: 'pending', route: '#!/realtime/list', externalUrl: 'https://sendeltastudent.schoolis.cn/Home#!/realtime/list' },
-  { id: 'attendance', name: '考勤', en: 'ATTENDANCE', description: '出勤率、迟到早退与课程考勤明细。', status: 'pending', route: '#!/attendance', externalUrl: 'https://sendeltastudent.schoolis.cn/Home#!/attendance' },
-  { id: 'cloud', name: '资料库', en: 'LIBRARY', description: '老师分享与自己的学习资料。', status: 'pending', route: '/newstu/disk/share-with-me/all', externalUrl: 'https://sendeltastudent.schoolis.cn/newstu/disk/share-with-me/all' },
-  { id: 'exam', name: '考试', en: 'EXAMS', description: '考试列表与成绩统计。', status: 'pending', route: '#!/exam/list', externalUrl: 'https://sendeltastudent.schoolis.cn/Home#!/exam/list' },
-  { id: 'assessment', name: '测评', en: 'ASSESSMENTS', description: '生涯测评与相关任务。', status: 'pending', route: '/newstu/assessment/list', externalUrl: 'https://sendeltastudent.schoolis.cn/newstu/assessment/list' },
+  { id: 'schedule', name: '课表', en: 'SCHEDULE', description: '课程表与校历，按周查看课程、活动与日常安排。', status: 'ready', route: '#!/schedule', externalUrl: 'https://sendeltastudent.schoolis.cn/Home#!/schedule' },
+  { id: 'scores', name: '成绩', en: 'SCORES', description: '动态成绩、学期科目表现与 GPA 设置。', status: 'ready', route: '#!/realtime/list', externalUrl: 'https://sendeltastudent.schoolis.cn/Home#!/realtime/list' },
+  { id: 'attendance', name: '考勤', en: 'ATTENDANCE', description: '出勤率、迟到早退与课程考勤明细。', status: 'ready', route: '#!/attendance', externalUrl: 'https://sendeltastudent.schoolis.cn/Home#!/attendance' },
+  { id: 'cloud', name: '资料库', en: 'LIBRARY', description: '老师分享与自己的学习资料。', status: 'ready', route: '/newstu/disk/share-with-me/all', externalUrl: 'https://sendeltastudent.schoolis.cn/newstu/disk/share-with-me/all' },
+  { id: 'assistant', name: '学习助手', status: 'ready', description: '拆解任务与翻译' },
+  { id: 'exam', name: '考试', en: 'EXAMS', description: '考试列表与成绩统计。', status: 'external', route: '#!/exam/list', externalUrl: 'https://sendeltastudent.schoolis.cn/Home#!/exam/list' },
+  { id: 'assessment', name: '测评', en: 'ASSESSMENTS', description: '生涯测评与相关任务。', status: 'external', route: '/newstu/assessment/list', externalUrl: 'https://sendeltastudent.schoolis.cn/newstu/assessment/list' },
   { id: 'questionnaire', name: '问卷', en: 'QUESTIONNAIRES', description: '跳转校宝问卷页，保留原站点处理。', status: 'external', route: '', externalUrl: 'https://sendeltastaff.schoolis.cn/Questionnaire/StudentQuestionnaire' }
 ];
 
 export const SKINS = [
   { id: 'system', name: '跟随系统', note: '随系统明暗切换' },
-  { id: 'midnight', name: '极夜', note: '低亮度深色' },
-  { id: 'paper', name: '晨雾', note: '暖白纸感' },
+  { id: 'midnight', name: '深色', note: '低亮度深色' },
+  { id: 'paper', name: '浅色', note: '暖白纸感' },
   { id: 'pine', name: '松间', note: '低饱和绿灰' },
-  { id: 'cream', name: '纸间', note: '高对比浅色' }
+  { id: 'cream', name: '暖白', note: '高对比浅色' }
 ];
 
 export function defaultPrefs() {
@@ -28,7 +29,7 @@ export function defaultPrefs() {
     order: MODULES.map(module => module.id),
     enabled: Object.fromEntries(MODULES.map(module => [module.id, true])),
     skin: 'system',
-    background: { scrim: 0.55, label: '' }
+    background: { scrim: 0.55, glass: 0.30, label: '' }
   };
 }
 
@@ -51,7 +52,8 @@ export function normalizePrefs(value) {
   for (const module of MODULES) enabled[module.id] = value.enabled?.[module.id] !== false;
   const skin = SKINS.some(item => item.id === value.skin) ? value.skin : 'system';
   const scrim = Number.isFinite(value.background?.scrim) ? clamp(value.background.scrim, 0, 0.9) : base.background.scrim;
-  return { order, enabled, skin, background: { scrim, label: typeof value.background?.label === 'string' ? value.background.label.slice(0, 120) : '' } };
+  const glass = Number.isFinite(value.background?.glass) ? clamp(value.background.glass, 0, 1) : base.background.glass;
+  return { order, enabled, skin, background: { scrim, glass, label: typeof value.background?.label === 'string' ? value.background.label.slice(0, 120) : '' } };
 }
 
 export function loadPrefs(storage = globalThis.localStorage) {

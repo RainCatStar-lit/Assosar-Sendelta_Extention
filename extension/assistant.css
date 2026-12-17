@@ -1,0 +1,70 @@
+.view-assistant { container: study / inline-size; }
+.study-grid {
+  display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
+  gap: 18px; align-items: start;
+}
+.study-grid .a-block, .study-grid .study-source > :first-child, .study-grid .plan-copy { min-width: 0; }
+.study-grid .block-title { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+.study-grid .block-title select { width: auto; }
+.study-grid .plan-list > p { margin: 0 0 14px; }
+.study-grid .plan-task {
+  display: grid; grid-template-columns: minmax(55px, auto) minmax(0, 1fr) 16px;
+  text-align: left; white-space: normal; align-items: center; width: 100%; gap: 15px;
+  background: transparent; border: none; border-top: 1px solid var(--line); border-radius: 0;
+  box-shadow: none; padding: 18px 0;
+}
+.study-grid .plan-task:hover { color: var(--blue); background: transparent; }
+.study-grid .plan-task strong { display: block; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.study-grid .plan-task small { display: block; font-size: 12px; font-weight: 400; margin-top: 4px; }
+.study-grid .plan-task svg { color: var(--muted); }
+.study-grid .plan-time { font-variant-numeric: tabular-nums; color: var(--blue); max-width: 85px; }
+.study-grid .plan-time strong { font-size: 16px; letter-spacing: -.025em; }
+.study-grid .plan-copy { border-left: 3px solid var(--blue); padding-left: 12px; }
+.study-grid .plan-task:nth-of-type(2n) .plan-copy { border-left-color: var(--green); }
+.study-grid .study-more, .study-grid .study-cloud {
+  font-size: 14px; border-top: 1px solid var(--line); margin: 4px 0 0; padding: 0;
+}
+.study-grid summary { cursor: pointer; font-weight: 550; padding: 15px 0; }
+.study-grid .plan-other {
+  display: flex; text-align: left; align-items: center; justify-content: space-between;
+  gap: 8px; white-space: normal; background: none; box-shadow: none;
+  width: 100%; margin: 0; border: none; padding: 9px 0; font-size: 13px;
+}
+.study-grid .plan-other span { overflow-wrap: anywhere; }
+.study-grid .plan-other small { font-weight: 400; text-align: right; flex: 0 0 42%; }
+.study-grid .study-replan { margin-top: 10px; color: var(--blue); }
+.study-grid .study-source { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; }
+.study-grid .study-source > :first-child { width: 100%; text-overflow: ellipsis; }
+.study-grid textarea {
+  display: block; resize: vertical; width: 100%; min-height: 150px;
+  padding: 14px; margin: 14px 0 0; line-height: 1.65; border-radius: 14px; font-size: 14px;
+}
+.study-grid .study-limits { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 3px; }
+.study-grid .study-limits button {
+  color: var(--blue); background: transparent; border: none; box-shadow: none;
+  padding: 4px 0 4px 8px; font-size: 13px; min-height: 30px;
+}
+.study-grid .a-flex { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.study-grid .study-actions { margin: 12px 0 20px; }
+.study-grid .study-cloud > summary { padding-bottom: 0; }
+.study-grid .study-cloud[open] > summary { padding-bottom: 12px; }
+.study-grid .study-cloud > select { width: 100%; margin: 12px 0; }
+.study-grid .study-cloud .check {
+  display: flex; align-items: flex-start; gap: 9px; margin: 14px 0;
+  cursor: pointer; font-size: 13px; line-height: 1.55;
+}
+.study-grid .study-cloud .check input { flex: 0 0 16px; margin: 2px 0; }
+.study-grid .study-status:not(:empty) { margin-top: 14px; }
+.study-grid .study-status[data-error="true"] { color: var(--red); }
+.study-grid .study-results { margin-top: 14px; padding: 14px 16px; background: var(--soft); border-radius: 16px; }
+.study-grid .study-results h3 { margin: 0; font-size: 15px; }
+.study-grid .study-output { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.8; margin-top: 10px; user-select: text; }
+@container study (max-width: 810px) {
+  .study-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@container study (max-width: 380px) {
+  .study-grid .study-source { grid-template-columns: minmax(0, 1fr); }
+  .study-grid .plan-task { gap: 8px; }
+  .study-grid .plan-copy { padding-left: 8px; }
+  .study-grid .plan-time { max-width: 56px; }
+}

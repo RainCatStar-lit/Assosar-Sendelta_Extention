@@ -40,3 +40,7 @@ Sendelta-Helper-Internal-*.zip
 sendelta-helper-v0.2.1.user.js
 LICENSE.txt
 index.html
+
+# Local browser reports, synthetic captures and interactive previews
+evidence/assignment-a/
+evidence/edition/

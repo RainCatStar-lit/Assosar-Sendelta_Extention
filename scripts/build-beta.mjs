@@ -7,9 +7,12 @@ import path from 'node:path';
 // Explicit allowlist only. Never recursively archive the repository or evidence.
 export const EXTENSION_FILES = Object.freeze([
   'manifest.json', 'launcher.js', 'school-panel.js', 'workspace.html',
-  'workspace.css', 'workspace.mjs', 'features.mjs', 'shell.mjs', 'school.mjs', 'storage.mjs',
+  'workspace.css', 'controls.css', 'controls.mjs', 'refraction.mjs', 'wallpaper-tone.mjs', 'workspace.mjs', 'features.mjs', 'shell.mjs', 'school.mjs', 'storage.mjs',
   'attachments.mjs', 'uploads.mjs', 'submissions.mjs', 'reminders.mjs',
-  'reminder-icon.png', 'README.md', 'NOTICE.md'
+  'icon-16.png','icon-32.png','icon-48.png','icon-128.png',
+  'mark.svg','morning.svg','twilight.svg','ui.mjs','dashboard.mjs','library.mjs','assistant.mjs','assistant.css',
+  'assignment.mjs','assignment.css','academic.mjs','academic.css','reminder-options.mjs','reminder-options.css',
+  'README.md', 'NOTICE.md'
 ]);
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const crcTable = Array.from({ length: 256 }, (_, index) => {
@@ -64,7 +67,7 @@ export async function buildBeta(root) {
   };
   const manifest = JSON.parse((await load('extension/manifest.json')).toString('utf8'));
   const version = manifest.version_name;
-  if (manifest.manifest_version !== 3 || !/^\d+\.\d+\.\d+-beta\.\d+$/.test(version) || manifest.version !== version.split('-')[0]) throw new Error('Expected matching MV3 beta version');
+  if (manifest.manifest_version !== 3 || !/^\d+\.\d+\.\d+-(?:beta|a)\.\d+$/.test(version) || manifest.version !== version.split('-')[0]) throw new Error('Expected matching MV3 beta version');
   const mappings = [
     ...EXTENSION_FILES.map(name => [`extension/${name}`, `extension/${name}`]),
     ['LICENSE', 'LICENSE'],

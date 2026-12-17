@@ -71,7 +71,7 @@ test('reads all declared list pages, even if backend caps the requested page siz
   }));
   const start = Date.now();
   const data = await getAssignments();
-  assert.deepEqual(data.semester, { id: '123', name: '示例学期' });
+  assert.deepEqual(data.semester, { id: '123', name: '示例学期', begin: '2026-08-01', end: '2027-01-31' });
   assert.deepEqual(data.items, [1, 2, 3].map((id) => ({ id: String(id), name: `Task ${id}`, subjectName: '数学', endTime: '2026-09-01', learningTaskState: 2 })));
   assert.ok(data.updatedAt >= start && data.updatedAt <= Date.now());
   assert.equal(fetchMock.mock.callCount(), 4);

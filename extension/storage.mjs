@@ -146,7 +146,7 @@ export async function writeCache(account, cache) {
   }
   // Persist an allowlist of task fields, never raw authentication/API objects.
   const data = {
-    semester: copyCacheFields(cache.semester, ['id', 'name'], '学期'),
+    semester: copyCacheFields(cache.semester, ['id', 'name', 'begin', 'end'], '学期'),
     items: cache.items.map((item) => copyCacheFields(
       item, ['id', 'name', 'subjectName', 'endTime', 'learningTaskState'], '任务',
     )),

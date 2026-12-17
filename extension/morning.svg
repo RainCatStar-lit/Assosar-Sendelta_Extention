@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="360" viewBox="0 0 900 360" preserveAspectRatio="xMidYMid slice">
+<defs>
+ <linearGradient id="sky" x1=".6" x2=".75" y2=".93"><stop stop-color="#72b7ff"/><stop offset=".52" stop-color="#bee2ff"/><stop offset=".78" stop-color="#ffe8c3"/><stop offset="1" stop-color="#d6d8ff"/></linearGradient>
+ <linearGradient id="veil"><stop stop-color="#e3f1ff"/><stop offset=".23" stop-color="#e3f1ff" stop-opacity=".97"/><stop offset=".75" stop-color="#e3f1ff" stop-opacity="0"/></linearGradient>
+ <linearGradient id="snow" x1=".6" y1="0" x2=".56" y2="1"><stop stop-color="#ffecd3"/><stop offset=".4" stop-color="#fff9fa"/><stop offset="1" stop-color="#aecaff"/></linearGradient>
+ <linearGradient id="face" x1="1" x2=".2" y2=".83"><stop stop-color="#7499ea"/><stop offset=".35" stop-color="#a1baf6"/><stop offset="1" stop-color="#d4e2ff"/></linearGradient>
+ <linearGradient id="shadow" x1=".6" x2=".43" y2="1"><stop stop-color="#5089df"/><stop offset="1" stop-color="#cfddfe"/></linearGradient>
+ <linearGradient id="ridge" x1=".7" y1="1" x2="1" y2="0"><stop stop-color="#8bc7ff"/><stop offset="1" stop-color="#2562c3"/></linearGradient>
+ <linearGradient id="bank"><stop stop-color="#659eee"/><stop offset="1" stop-color="#104eb5"/></linearGradient>
+ <radialGradient id="haze"><stop stop-color="#fff4ca"/><stop offset="1" stop-color="#ffefde" stop-opacity="0"/></radialGradient>
+</defs>
+<path fill="url(#sky)" d="M0 0h900v360H0z"/><circle fill="url(#haze)" cx="606" cy="143" r="176"/><circle fill="#fffbe6" cx="606" cy="143" r="48"/>
+<path fill="#f9fbff" opacity=".56" d="M720 80q60-6 86-12t94-2v6zM483 102q64 3 90-4l108-7-123 12zM730 107l122-12 48-1z"/>
+<path fill="#d1d7fa" d="m157 149 139 39 80-9 63-43 23 7 31-20 72 46 33-6 110 64 192-52v170H157z"/>
+<path fill="url(#snow)" d="M220 312 370 202l65-25 58-54 23 23-16-5-5 12-18 2-8 22-22-3-11 10-4 17z"/>
+<path fill="url(#face)" d="m335 273 165-57 41-5 53-34 30 3 44-41 23-7 51-55 16 17 37 19 38 37 36-8 31 14v203H335z"/>
+<path fill="url(#snow)" d="m507 235 87-58 30 3 44-41 23-7 51-55-19 45-19 33-13 2-24 27-15-2-40 35 15-24-23 7z"/>
+<path fill="#e8f0ff" d="m742 77 16 17 37 19 38 37-28-10-24-21-21-3 7-6-12-5 4 14-14-11-13 22z"/>
+<path fill="url(#shadow)" d="m742 77-11 55-35 46-60 67 42-65 20-18 27-48zm23 57 49 41 74 4-92 69-116 27 60-64-1-38z"/>
+<path fill="url(#ridge)" d="M275 270q138-65 210-36c105 41 146 30 247-8s137-52 168-59v193H275Z"/>
+<path fill="#d6ebff" d="M240 312q61-108 235-55l217 56-59 47H240Z"/>
+<path fill="#6ba7ee" d="M0 235q302-53 473 42c168 94 210 9 427-2v85H0Z"/>
+<path fill="url(#bank)" d="M380 360c154-65 217-28 350-85 100-42 134-41 170-42v127Z"/>
+<path fill="#154792" opacity=".85" d="M571 360q62-35 172-42c75-6 110-36 157-54v96Z"/>
+<path fill="url(#veil)" d="M0 0h900v360H0z"/>
+</svg>

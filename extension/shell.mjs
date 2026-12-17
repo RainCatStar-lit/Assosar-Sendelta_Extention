@@ -1,37 +1,28 @@
-// Workspace shell: module navigation, placeholder views and local appearance
-// settings. Preferences only affect presentation; no submission safety code
-// depends on this module.
 import {
-  MODULES, SKINS, loadPrefs, savePrefs, defaultPrefs, orderedModules,
-  visibleModules, viewableModules, toggleModule, moveModule
+  MODULES, SKINS, normalizePrefs, loadPrefs, savePrefs, defaultPrefs, orderedModules,
+  visibleModules, toggleModule, moveModule
 } from './features.mjs';
 
-const $ = id => document.getElementById(id);
+import { $,el,btn,icon,schoolURL,link,toast,weekStart,time,read,save,download,option,titleRow,check } from './ui.mjs';
+import { SITE } from './school.mjs';
+import { mountHome,layout,widgets } from './dashboard.mjs';
+import { loadSchedule,loadScores,mountAcademic,clearAcademic } from './academic.mjs';
+import { mountReminderOptions } from './reminder-options.mjs';
+import { mountLibrary, openPreview, clearLibrary } from './library.mjs';
+import { mountAssistant } from './assistant.mjs';
+import { mountWallpaperTone } from './wallpaper-tone.mjs';
+import { mountRefraction } from './refraction.mjs';
+import { mountControls } from './controls.mjs';
 const BG_DB = 'assosar-appearance';
 const BG_STORE = 'files';
 const BG_KEY = 'background';
 const MAX_BG_BYTES = 8 * 1024 * 1024;
 
 let prefs = loadPrefs();
-let activeView = 'assignments';
-let previousView = 'assignments';
-let backgroundUrl = '';
+let activeView = 'home';
 
-function el(tag, options = {}, children = []) {
-  const node = document.createElement(tag);
-  if (options.className) node.className = options.className;
-  if (options.text !== undefined) node.textContent = options.text;
-  if (options.title) node.title = options.title;
-  if (options.type) node.type = options.type;
-  if (options.id) node.id = options.id;
-  if (options.attrs) for (const [key, value] of Object.entries(options.attrs)) node.setAttribute(key, String(value));
-  if (options.dataset) for (const [key, value] of Object.entries(options.dataset)) node.dataset[key] = String(value);
-  if (options.onClick) node.addEventListener('click', options.onClick);
-  for (const child of Array.isArray(children) ? children : [children]) {
-    if (child !== null && child !== undefined) node.append(child);
-  }
-  return node;
-}
+let backgroundUrl = '';
+let tones;
 
 function openAppearanceDb() {
   return new Promise((resolve, reject) => {
@@ -69,21 +60,17 @@ async function deleteBackgroundBlob() {
   await appearanceRequest('readwrite', store => store.delete(BG_KEY));
 }
 
-function hexToRgb(color) {
-  const value = String(color || '').trim();
-  const match = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(value);
-  if (!match) return null;
-  let hex = match[1];
-  if (hex.length === 3) hex = hex.split('').map(part => part + part).join('');
-  return [0, 2, 4].map(index => parseInt(hex.slice(index, index + 2), 16));
-}
-
 function applyScrim() {
-  if (typeof getComputedStyle !== 'function' || !document.body?.style?.setProperty) return;
-  const background = getComputedStyle(document.body).getPropertyValue('--bg').trim();
-  const rgb = hexToRgb(background);
+  const glass = prefs.background.glass;
+  document.body.toggleAttribute('data-clear-cards', glass === 0);
+  document.body.style.setProperty('--glass-opacity', (glass * 100) + '%');
+  document.body.style.setProperty('--glass-filter', glass > 0 && glass < 1
+    ? 'blur(' + Math.min(18, glass * 50) + 'px) saturate(135%)' : 'none');
   const alpha = Math.max(0, Math.min(0.9, Number(prefs.background?.scrim) || 0));
-  document.body.style.setProperty('--bg-scrim-color', rgb ? `rgba(${rgb.join(', ')}, ${alpha})` : `rgba(0, 0, 0, ${alpha})`);
+  document.body.style.setProperty('--bg-scrim-color','color-mix(in srgb,var(--bg) '+(alpha*100)+'%, transparent)');
+  document.body.style.setProperty('--wall-mask',String(alpha));
+  document.body.style.setProperty('--card-mask',String(glass));
+  tones?.refresh();
 }
 
 function applySkin() {
@@ -106,6 +93,7 @@ function setBackgroundUrl(url) {
     body.classList?.remove('has-bg');
     body.style?.removeProperty?.('--bg-image');
   }
+  tones?.set(backgroundUrl);
   applyScrim();
 }
 
@@ -116,311 +104,264 @@ async function loadSavedBackground() {
   } catch { setBackgroundUrl(''); }
 }
 
-function scrollToTop() {
-  const scroller = document.scrollingElement || document.documentElement;
-  if (scroller) scroller.scrollTop = 0;
-}
-
-function setView(view) {
-  const assignments = $('shell-view-assignments');
-  const placeholder = $('shell-view-placeholder');
-  const settings = $('shell-view-settings');
-  if (!assignments || !placeholder || !settings) return;
-  assignments.hidden = view !== 'assignments';
-  placeholder.hidden = view !== 'placeholder';
-  settings.hidden = view !== 'settings';
-  const settingsButton = $('shell-settings');
-  if (settingsButton) settingsButton.setAttribute('aria-pressed', String(view === 'settings'));
-  document.body.dataset.view = view;
-}
-
-function renderNav() {
-  const nav = $('shell-nav');
-  if (!nav) return;
-  nav.replaceChildren();
-  const order = orderedModules(prefs);
-  const visible = visibleModules(prefs);
-  for (const module of visible) {
-    const index = String(order.indexOf(module) + 1).padStart(2, '0');
-    const indexNode = el('span', { className: 'shell-tab-index', text: index, attrs: { 'aria-hidden': 'true' } });
-    if (module.status === 'external') {
-      const link = el('a', {
-        className: 'shell-tab shell-tab-external',
-        attrs: { href: module.externalUrl, target: '_blank', rel: 'noopener noreferrer' },
-        dataset: { module: module.id },
-        title: module.description
-      }, [indexNode, el('span', { className: 'shell-tab-name', text: module.name }), el('span', { className: 'shell-tab-arrow', text: '↗', attrs: { 'aria-hidden': 'true' } })]);
-      nav.append(link);
-      continue;
+const home={id:'home',name:'今天'}, settings={id:'settings',name:'设置'};
+const cardsKey='assosar-a-cards';
+let cards=layout(read(cardsKey,{}));
+function customize(root, ctx, repaint){
+  const styling=el('section','a-block'),opt=el('div','a-flex');
+  styling.append(titleRow('外观'),opt);
+  for(const skin of SKINS){
+    const b=btn(skin.name,()=>{prefs.skin=skin.id;savePrefs(prefs);applySkin();opt.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))},'chip');
+    b.setAttribute('aria-pressed',String(prefs.skin===skin.id));opt.append(b);
+  }
+  const file=el('input');file.type='file';file.accept='image/png,image/jpeg,image/webp';file.hidden=true;
+  const bg=el('div','a-flex'),sliders=el('div','glass-options');
+  function slider(key,name,max) {
+    const label=el('label','',name),range=el('input'),value=el('output');
+    range.type='range';range.min=0;range.max=max;range.step=5;
+    range.value=Math.round(prefs.background[key]*100);range.setAttribute('aria-label',name);
+    function show(){
+      value.textContent=range.value+'%';
+      range.setAttribute('aria-valuetext',value.textContent);
+      range.style.setProperty('--filled',Number(range.value)*100/max+'%');
     }
-    const button = el('button', {
-      className: 'shell-tab',
-      type: 'button',
-      dataset: { module: module.id },
-      title: module.description,
-      onClick: () => openModule(module.id)
-    }, [indexNode, el('span', { className: 'shell-tab-name', text: module.name })]);
-    if (activeView === module.id && activeView !== 'settings') button.setAttribute('aria-current', 'page');
-    nav.append(button);
+    range.oninput=()=>{prefs.background[key]=Number(range.value)/100;show();applyScrim();savePrefs(prefs)};
+    show();label.append(range,value);sliders.append(label);
   }
-}
-
-function fillPlaceholder(module) {
-  const order = orderedModules(prefs);
-  const index = String(order.findIndex(item => item.id === module.id) + 1).padStart(2, '0');
-  $('placeholder-index').textContent = index;
-  $('placeholder-kicker').textContent = module.en;
-  $('placeholder-title').textContent = module.name;
-  $('placeholder-description').textContent = module.description;
-  const link = $('placeholder-link');
-  if (link) link.href = module.externalUrl;
-}
-
-function openModule(id) {
-  const module = MODULES.find(item => item.id === id);
-  if (!module || module.status === 'external') return;
-  if (id === 'assignments') {
-    activeView = 'assignments';
-    previousView = 'assignments';
-    setView('assignments');
-  } else {
-    activeView = id;
-    previousView = id;
-    fillPlaceholder(module);
-    setView('placeholder');
+  slider('scrim','背景遮罩',90);
+  slider('glass','卡片不透明度',100);
+  file.onchange=async()=>{
+    const img=file.files[0];if(!img)return;
+    if(!/^image\/(jpeg|png|webp)$/.test(img.type)||img.size>MAX_BG_BYTES)return toast('请用不超过 8 MB 的 JPG、PNG 或 WebP。');
+    try{await writeBackgroundBlob(img);setBackgroundUrl(URL.createObjectURL(img));toast('背景已保存在本机。')}catch{toast('无法保存背景。')}
+  };
+  bg.append(file,btn('选择本地背景',()=>file.click()),btn('移除',async()=>{try{await deleteBackgroundBlob();setBackgroundUrl('');file.value=''}catch{toast('无法移除背景')}}));
+  styling.append(bg,sliders);root.append(styling);
+  function sortable(name,rows,onMove,onToggle){
+    const block=el('section','a-block');block.append(titleRow(name));
+    rows.forEach(({id,label,on},i)=>{
+      const row=el('div','sort-row');
+      const up=btn('',()=>onMove(id,-1)),down=btn('',()=>onMove(id,1));
+      up.append(icon('right',15));down.append(icon('right',15));
+      up.disabled=!i;down.disabled=i===rows.length-1;
+      up.setAttribute('aria-label','上移'+label);down.setAttribute('aria-label','下移'+label);
+      row.append(check(label,on,v=>onToggle(id,v)),up,down);block.append(row);
+    });root.append(block);
   }
-  renderNav();
-  scrollToTop();
+  function commit(){savePrefs(prefs);save(cardsKey,cards);repaint()}
+  sortable('首页组件',cards.order.map(id=>({id,label:widgets[id],on:!cards.off.includes(id)})),(id,d)=>{
+    const i=cards.order.indexOf(id);cards.order.splice(i,1);cards.order.splice(i+d,0,id);commit();
+  },(id,on)=>{if(!on&&cards.off.length===cards.order.length-1)toast('请保留一个组件。');
+    else cards.off=on?cards.off.filter(v=>v!==id):[...cards.off,id];commit()});
+  sortable('侧边栏',orderedModules(prefs).map(m=>({id:m.id,label:m.name,on:prefs.enabled[m.id]})),(id,d)=>{
+    prefs=moveModule(prefs,id,d);commit();
+  },(id,on)=>{prefs=toggleModule(prefs,id,on);if(prefs.enabled[id]!==on)toast('请保留一个可用模块。');commit()});
+  const notify=el('section','a-block');root.append(notify);
+  if(ctx.account)mountReminderOptions(notify,ctx);
+  else notify.append(el('p','muted','登录校宝并同步后可设置提醒。'));
+  const data=el('section','a-block'),tools=el('div','a-flex');
+  const input=el('input');input.type='file';input.accept='.json';input.hidden=true;
+  input.onchange=async()=>{
+    try{
+      const file=input.files[0];if(!file||file.size>65536)throw Error();
+      const v=JSON.parse(await file.text());if(v.version!=='assosar-a-1'||!Array.isArray(v.prefs?.order)||!Array.isArray(v.cards?.order))throw Error();
+      prefs=normalizePrefs(v.prefs);cards=layout(v.cards);applySkin();commit();toast('布局已导入。')
+    }catch{toast('请选择由 Assosar A 导出的布局文件。')}
+  };
+  tools.append(input,btn('导出布局',()=>download('Assosar-A.json',new Blob([JSON.stringify({version:'assosar-a-1',prefs,cards})],{type:'application/json'}))),
+    btn('导入布局',()=>input.click()),btn('恢复默认布局',()=>{prefs=defaultPrefs();cards=layout();applySkin();commit()}));
+  data.append(titleRow('个性化设置'),tools,el('p','muted','仅包含外观、组件与导航布局。背景图片和学习数据留在本机。'));
+  root.append(data,el('p','muted','Assosar A  ·  0.8.3  ·  基于 RaincatSky 的 Assosar 独立改编，非校方产品。'));
 }
 
-function ensureActiveView() {
-  if (activeView === 'settings') return;
-  const viewable = viewableModules(prefs);
-  if (activeView === 'assignments' && prefs.enabled.assignments) return;
-  if (activeView !== 'assignments' && viewable.some(module => module.id === activeView)) return;
-  const next = viewable[0];
-  if (next) { openModule(next.id); return; }
-  // Defensive fallback: never leave the shell with no visible view.
-  prefs = toggleModule(prefs, 'assignments', true);
-  savePrefs(prefs);
-  openModule('assignments');
-}
-
-function focusAfterRender(selector) {
-  const target = selector ? document.querySelector(selector) : null;
-  if (target && typeof target.focus === 'function') target.focus();
-}
-
-function renderSettings() {
-  const mount = $('settings-mount');
-  if (!mount) return;
-  mount.replaceChildren();
-  const feedback = el('p', { id: 'settings-feedback', className: 'settings-feedback muted', attrs: { role: 'status', 'aria-live': 'polite' } });
-  const header = el('header', { className: 'settings-head' }, [
-    el('p', { className: 'eyebrow', text: 'PREFERENCES · 0.7.1' }),
-    el('h1', { id: 'settings-title', className: 'shell-display', text: '设置', attrs: { tabindex: '-1' } }),
-    el('p', { className: 'shell-lead', text: '调整功能模块的顺序、开关与外观。这里只改变工作台外观，不影响提交安全逻辑。' })
-  ]);
-
-  // Modules
-  const moduleSection = el('section', { className: 'settings-section', attrs: { 'aria-labelledby': 'settings-modules-title' } }, [
-    el('div', { className: 'settings-section-head' }, [
-      el('h2', { id: 'settings-modules-title', text: '功能模块' }),
-      el('p', { className: 'muted', text: '上下移动调整导航顺序；关闭的模块不显示。至少保留一个可查看模块。' })
-    ])
-  ]);
-  const list = el('ol', { className: 'settings-modules' });
-  orderedModules(prefs).forEach((module, index) => {
-    const enabled = prefs.enabled[module.id] !== false;
-    const statusText = module.status === 'ready' ? '已接入' : module.status === 'external' ? '跳转校宝' : '壳体占位';
-    const up = el('button', {
-      className: 'module-move quiet', type: 'button', dataset: { module: module.id, dir: '-1' },
-      attrs: { 'aria-label': `上移 ${module.name}${index === 0 ? '' : ''}` },
-      onClick: () => {
-        prefs = moveModule(prefs, module.id, -1);
-        savePrefs(prefs); renderNav(); renderSettings();
-        focusAfterRender(`.module-move[data-module="${module.id}"][data-dir="-1"]`);
-      }
-    }, '↑');
-    up.disabled = index === 0;
-    const down = el('button', {
-      className: 'module-move quiet', type: 'button', dataset: { module: module.id, dir: '1' },
-      attrs: { 'aria-label': `下移 ${module.name}` },
-      onClick: () => {
-        prefs = moveModule(prefs, module.id, 1);
-        savePrefs(prefs); renderNav(); renderSettings();
-        focusAfterRender(`.module-move[data-module="${module.id}"][data-dir="1"]`);
-      }
-    }, '↓');
-    down.disabled = index === orderedModules(prefs).length - 1;
-    const toggle = el('button', {
-      className: 'module-toggle',
-      type: 'button',
-      dataset: { module: module.id },
-      attrs: { role: 'switch', 'aria-checked': String(enabled), 'aria-label': `${enabled ? '关闭' : '开启'} ${module.name}` },
-      onClick: () => {
-        const next = toggleModule(prefs, module.id, !enabled);
-        if (next === prefs || JSON.stringify(next) === JSON.stringify(prefs)) {
-          feedback.textContent = '至少保留一个可查看模块。';
-          return;
+export function mountShell(){
+  if(!document.createElementNS)return {};
+  tones=mountWallpaperTone();
+  mountControls();
+  mountRefraction();
+  const all=[home,...MODULES,settings],lookup=id=>all.find(m=>m.id===id);
+  let bridge,cleanup,owner,hiddenScores=read('assosar-a-privacy',false)===true;
+  let loaded=new Map(),library=[],generation=0;
+  let selected=0,results=[];
+  const nav=$('shell-nav'),content=$('content'),panel=$('shell-view-assignments'),dialog=$('spotlight');
+  if(location.hash==='#panel')activeView='assignments';
+  const phone=matchMedia('(max-width: 800px)');
+  function menu(show){
+    document.body.classList.toggle('show-menu',show);$('scrim').hidden=!show;
+    $('sidebar').inert=!show&&phone.matches;$('canvas').inert=show;
+    if(show)$('find').focus();
+  }
+  phone.addEventListener('change',()=>menu(false));menu(false);
+  $('scrim').onclick=()=>menu(false);$('nav-show').onclick=()=>menu(true);
+  $('brand').onclick=()=>go('home');$('shell-settings').onclick=()=>go('settings');
+  $('customize').onclick=()=>go('settings');$('sync-all').onclick=sync;
+  document.querySelectorAll('[data-icon]').forEach(n=>n.prepend(icon(n.dataset.icon,19)));
+  $('native').href=schoolURL();applySkin();void loadSavedBackground();
+  matchMedia('(prefers-color-scheme:dark)').addEventListener('change',applyScrim);
+  function setPrivacy(value){
+    hiddenScores=value;save('assosar-a-privacy',value);
+    document.body.dataset.hiddenScores=String(value);$('privacy').replaceChildren(icon(value?'hidden':'eye',19));
+    const text=value?'显示成绩':'隐藏成绩';$('privacy').title=text;$('privacy').setAttribute('aria-label',text);
+    $('privacy').setAttribute('aria-pressed',String(value));
+  }
+  setPrivacy(hiddenScores);$('privacy').onclick=()=>{setPrivacy(!hiddenScores);if(['scores','home'].includes(activeView))paint();toast(hiddenScores?'成绩已隐藏':'成绩已显示')};
+  function renderNav(){
+    nav.replaceChildren();const modules=visibleModules(prefs);
+    for(const group of [[home,...modules.filter(m=>m.status!=='external')],modules.filter(m=>m.status==='external')]){
+      if(group.length&&group[0]!==home)nav.append(el('p','side-caption','校宝原页'));
+      for(const m of group){
+        const row=m.status==='external'?link(m.name,schoolURL(m.externalUrl),'nav-item'):btn(m.name,()=>go(m.id),'nav-item');
+        row.prepend(icon(m.id));row.dataset.module=m.id;
+        if(m.status==='external')row.append(icon('external',13));
+        if(m.id===activeView)row.setAttribute('aria-current','page');
+        if(m.id==='assignments'){
+          const count=bridge?.state().cache?.items.filter(i=>i.learningTaskState===2).length;
+          if(count)row.append(el('span','side-count',count));
         }
-        prefs = next; savePrefs(prefs); ensureActiveView(); renderNav(); renderSettings();
-        focusAfterRender(`.module-toggle[data-module="${module.id}"]`);
+        nav.append(row);
       }
-    }, enabled ? '开' : '关');
-    const row = el('li', { className: 'settings-module-row', dataset: { module: module.id } }, [
-      el('span', { className: 'settings-module-index', text: String(index + 1).padStart(2, '0'), attrs: { 'aria-hidden': 'true' } }),
-      el('div', { className: 'settings-module-copy' }, [
-        el('div', { className: 'settings-module-title-line' }, [
-          el('span', { className: 'settings-module-name', text: module.name }),
-          el('span', { className: 'settings-module-en', text: module.en }),
-          el('span', { className: `settings-status settings-status-${module.status}`, text: statusText })
-        ]),
-        el('p', { className: 'settings-module-desc muted', text: module.description })
-      ]),
-      el('div', { className: 'settings-module-controls' }, [up, down, toggle])
-    ]);
-    list.append(row);
-  });
-  const resetButton = el('button', {
-    className: 'quiet', type: 'button', id: 'settings-reset',
-    onClick: () => {
-      prefs = defaultPrefs();
-      savePrefs(prefs);
-      applySkin();
-      setBackgroundUrl(backgroundUrl); // keep existing background preview; label cleared below
-      ensureActiveView(); renderNav(); renderSettings();
-      const nextFeedback = $('settings-feedback');
-      if (nextFeedback) nextFeedback.textContent = '已恢复默认模块顺序与皮肤。背景请在下方单独移除。';
     }
-  }, '恢复默认模块与皮肤');
-  moduleSection.append(list, el('div', { className: 'settings-actions' }, [resetButton]));
-  moduleSection.append(feedback);
-
-  // Skins
-  const skinSection = el('section', { className: 'settings-section', attrs: { 'aria-labelledby': 'settings-skin-title' } }, [
-    el('div', { className: 'settings-section-head' }, [
-      el('h2', { id: 'settings-skin-title', text: '空间皮肤' }),
-      el('p', { className: 'muted', text: '颜色只是基底；排版与几何动效保持一致。' })
-    ])
-  ]);
-  const skinGrid = el('div', { className: 'skin-grid' });
-  for (const skin of SKINS) {
-    const active = prefs.skin === skin.id;
-    const button = el('button', {
-      className: `skin-option${active ? ' is-active' : ''}`,
-      type: 'button',
-      dataset: { skin: skin.id },
-      attrs: { 'aria-pressed': String(active) },
-      onClick: () => {
-        prefs.skin = skin.id; savePrefs(prefs); applySkin(); renderSettings();
-        focusAfterRender(`.skin-option[data-skin="${skin.id}"]`);
+    $('shell-settings').setAttribute('aria-pressed',String(activeView==='settings'));
+    $('native').href=schoolURL(lookup(activeView)?.externalUrl);
+  }
+  function go(id){
+    const m=lookup(id);if(!m)return;
+    if(activeView==='assistant'&&id==='assistant'){menu(false);return}
+    if(m.status==='external'){window.open(schoolURL(m.externalUrl),'_blank','noopener,noreferrer');return}
+    menu(false);activeView=id;paint();$('canvas').scrollTop=0;$('page-heading').focus({preventScroll:true});
+  }
+  function context(){
+    const {account,cache}=bridge.state(),semester=cache?.semester,items=cache?.items||[],g=generation;
+    const live=()=>bridge.state().account===account&&g===generation;
+    async function verify(){if(!account||!live())throw Error('需要重新登录。');await bridge.verify();if(!live())throw Error('请刷新页面。')}
+    function fetchOnce(k,fn,force){
+      if(!live())return Promise.reject(Error('请刷新页面。'));
+      if(!force&&loaded.has(k)&&Date.now()-loaded.get(k).at<180000)return loaded.get(k).promise;
+      const req={at:Date.now()};
+      req.promise=(async()=>{await verify();const rows=await fn();await verify();req.rows=rows;return rows})()
+        .catch(e=>{if(loaded.get(k)===req)loaded.delete(k);throw e});
+      loaded.set(k,req);return req.promise;
+    }
+    return {account,semester,items,go,verify,hiddenScores,setHiddenScores:setPrivacy,
+      week:(offset=0,force=false)=>fetchOnce('week'+weekStart()+'-'+offset,()=>loadSchedule(offset),force),
+      grades:(force=false)=>fetchOnce('scores-'+semester?.id,()=>loadScores(semester?.id),force),
+      openTask:id=>{if(!live())return;if(bridge.state().busy)return toast('请等同步或提交完成。');go('assignments');bridge.openTask(id)},
+      openReminders:()=>{go('assignments');const node=$('reminder-panel');node.open=true;node.scrollIntoView({block:'center'})},
+      openBatch:()=>{go('assignments');const node=$('batch-attachments');node.open=true;node.scrollIntoView({block:'start'})},
+      files:library,setFiles:rows=>{if(live())library=rows},
+      currentTask:bridge.state().task, original:schoolURL(lookup(activeView)?.externalUrl)
+    };
+  }
+  async function sync(){
+    if(!bridge||bridge.state().busy)return;
+    if(activeView==='assistant'&&($('content').querySelector('textarea')?.value||$('content').querySelector('input[type=password]')?.value)&&!confirm('同步会清空当前学习助手内容，继续吗？'))return;
+    if(!bridge.state().ready){bridge.retryLock();return}
+    generation++;loaded.clear();library=[];
+    $('sync-all').disabled=true;
+    try{await bridge.refresh()}finally{$('sync-all').disabled=false}
+  }
+  function paint(){
+    if(!bridge)return;
+    const {account,cache,lockBlocked,busy}=bridge.state();
+    if(typeof cleanup==='function')cleanup();cleanup=null;
+    renderNav();
+    const section=el('div','view-'+activeView);content.replaceChildren(section);
+    const title=lookup(activeView).name;
+    $('page-heading').textContent=title;document.title=title+' · Assosar A';
+    $('page-date').textContent=activeView==='home'?new Intl.DateTimeFormat('zh-CN',{month:'long',day:'numeric',weekday:'long',timeZone:'Asia/Shanghai'}).format(new Date()):'';
+    $('customize').hidden=activeView!=='home';$('sync-all').hidden=['assignments','settings'].includes(activeView);
+    content.hidden=activeView==='assignments';panel.hidden=!content.hidden;
+    document.body.dataset.view=activeView;
+    const a=$('alert-bar');a.hidden=true;
+    const status=$('sync-status');
+    if(status.dataset.error==='true'&&cache&&panel.hidden){a.hidden=false;a.textContent=status.textContent}
+    const ctx=context();
+    if(activeView==='settings'){customize(section,ctx,paint);return}
+    if(!panel.hidden)return;
+    if(!account||!cache){
+      const box=el('section','a-block disconnected');
+      const wait=busy||(!bridge.state().ready&&!lockBlocked);
+      box.append(icon(lockBlocked?'assignments':'schedule',42),el('h2','',wait?'正在同步校宝…':lockBlocked?'另一个工作台正在使用中':'连接校宝'),el('p','muted',status.textContent));
+      if(!wait){
+        const buttons=el('div','a-flex');buttons.append(btn(lockBlocked?'重新连接':'重试',sync,'primary'),link('打开校宝原页',ctx.original));
+        box.append(buttons);
       }
-    }, [
-      el('span', { className: 'skin-swatch', attrs: { 'aria-hidden': 'true' } }),
-      el('span', { className: 'skin-copy' }, [
-        el('span', { className: 'skin-name', text: skin.name }),
-        el('span', { className: 'skin-note', text: skin.note })
-      ])
-    ]);
-    skinGrid.append(button);
+      section.append(box);return;
+    }
+    $('sync-all').title='同步 · 上次作业同步 '+time(cache.updatedAt);
+    if(activeView==='home')cleanup=mountHome(section,ctx,cards,prefs.enabled);
+    else if(activeView==='cloud')cleanup=mountLibrary(section,ctx);
+    else if(activeView==='assistant')cleanup=mountAssistant(section,ctx);
+    else cleanup=mountAcademic(section,activeView,ctx);
   }
-  skinSection.append(skinGrid);
 
-  // Background
-  const backgroundSection = el('section', { className: 'settings-section', attrs: { 'aria-labelledby': 'settings-bg-title' } }, [
-    el('div', { className: 'settings-section-head' }, [
-      el('h2', { id: 'settings-bg-title', text: '背景图片' }),
-      el('p', { className: 'muted', text: '仅保存在本机浏览器，不上传、不打包；可以随时移除。' })
-    ])
-  ]);
-  const bgStatus = el('p', { id: 'bg-status', className: 'muted', text: prefs.background?.label ? `已设置：${prefs.background.label}` : (backgroundUrl ? '已设置本机背景' : '未设置背景') });
-  const fileInput = el('input', { id: 'shell-bg-file', type: 'file', attrs: { accept: 'image/*', 'aria-label': '选择背景图片' } });
-  fileInput.addEventListener('change', async () => {
-    const file = fileInput.files?.[0];
-    if (!file) return;
-    const note = $('settings-feedback');
-    if (!file.type.startsWith('image/')) { if (note) note.textContent = '请选择图片文件。'; return; }
-    if (file.size > MAX_BG_BYTES) { if (note) note.textContent = '图片过大，请选择 8 MiB 以内的图片。'; return; }
-    try {
-      await writeBackgroundBlob(file);
-      await loadSavedBackground();
-      prefs.background.label = file.name;
-      savePrefs(prefs);
-      bgStatus.textContent = `已设置：${file.name}`;
-      if (note) note.textContent = '背景已保存在本机浏览器。';
-    } catch {
-      if (note) note.textContent = '无法保存背景，请稍后重试。';
+  function search(){
+    if(!bridge)return;
+    const q=$('query').value.trim().toLowerCase(),ctx=context();
+    const list=$('hits');list.replaceChildren();selected=0;results=[];
+    const add=(name,section,action,symbol,keywords='')=>{
+      if(![name,section,keywords].join(' ').toLowerCase().includes(q))return;
+      const row=btn('',()=>{dialog.close();action()},'result',symbol);
+      row.append(el('span','cut',name),el('span','muted cut',section));
+      const i=results.length;row.onpointermove=()=>select(i,false);
+      results.push(row);list.append(row);
+    };
+    for(const m of [home,...visibleModules(prefs),settings])add(m.name,'功能',()=>go(m.id),m.id,m.en);
+    add('通知与免打扰','设置',()=>go('settings'),'settings');
+    for(const item of ctx.items)add(item.name||'未命名作业',item.subjectName||'作业',()=>ctx.openTask(item.id),'assignments');
+    for(const subject of new Set([...loaded].filter(([k])=>k.startsWith('week')).flatMap(([,v])=>v.rows?.map(c=>c.name)||[])))add(subject,'已加载课程',()=>go('schedule'),'schedule');
+    for(const item of library)add(item.name,item.subject,()=>openPreview(item,ctx),'file');
+    if(!results.length)list.append(el('p','a-blank','没有匹配项。课程和资料在读取后可搜索。'));
+    select(0,false);
+  }
+  function select(i,scroll=true){
+    results[selected]?.classList.remove('selected');
+    selected=i;results[selected]?.classList.add('selected');
+    if(scroll)results[selected]?.scrollIntoView({block:'nearest'});
+  }
+  function find(){
+    menu(false);$('query').value='';search();dialog.showModal();$('query').focus();
+  }
+  $('spot-close').onclick=()=>dialog.close();
+  $('find').onclick=$('mobile-find').onclick=find;$('query').oninput=search;
+  dialog.addEventListener('close',()=>{$('hits').replaceChildren();results=[];$('query').value=''});
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&document.body.classList.contains('show-menu')){e.stopImmediatePropagation();menu(false);return}
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!document.querySelector('dialog[open]')){e.preventDefault();find()}
+    if(!dialog.open||!results.length||e.target===$('spot-close'))return;
+    if(['ArrowDown','ArrowUp','Enter'].includes(e.key)){
+      e.preventDefault();
+      if(e.key==='Enter')results[selected].click();
+      else select((selected+(e.key==='ArrowUp'?-1:1)+results.length)%results.length);
+    }
+  },true);
+  document.addEventListener('click',e=>{
+    const a=e.target.closest('a[data-preview]');
+    if(!a||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+    e.preventDefault();openPreview({name:a.dataset.preview,url:a.href},context());
+  });
+  window.addEventListener('message',e=>{
+    if(e.origin===SITE&&e.source===window.parent&&window!==window.parent&&e.data?.type==='assosar:view'&&['home','schedule','attendance','scores','cloud'].includes(e.data.view)){
+      go(prefs.enabled[e.data.view]===false?'home':e.data.view);
     }
   });
-  const removeButton = el('button', {
-    className: 'quiet', type: 'button', id: 'shell-bg-remove',
-    onClick: async () => {
-      try { await deleteBackgroundBlob(); } catch { /* Removing the preview still helps. */ }
-      setBackgroundUrl('');
-      prefs.background.label = '';
-      savePrefs(prefs);
-      bgStatus.textContent = '未设置背景';
-      const note = $('settings-feedback');
-      if (note) note.textContent = '已移除本机背景。';
+  function update(){
+    const {account,cache}=bridge.state();
+    if(account!==owner){
+      owner=account;generation++;loaded.clear();library=[];
+      for(const d of document.querySelectorAll('dialog[open]'))d.close();
     }
-  }, '移除背景');
-  const scrimLabel = el('label', { className: 'settings-range-label', attrs: { for: 'shell-bg-scrim' } }, [
-    el('span', { text: '文字底衬浓度' }),
-    el('span', { className: 'settings-range-value', text: `${Math.round((prefs.background?.scrim ?? 0.55) * 100)}%` })
-  ]);
-  const scrimInput = el('input', {
-    id: 'shell-bg-scrim', type: 'range', attrs: { min: '0', max: '0.9', step: '0.05', value: String(prefs.background?.scrim ?? 0.55) }
-  });
-  scrimInput.addEventListener('input', () => {
-    prefs.background.scrim = Number(scrimInput.value);
-    savePrefs(prefs);
-    applyScrim();
-    scrimLabel.lastElementChild.textContent = `${Math.round(prefs.background.scrim * 100)}%`;
-  });
-  backgroundSection.append(
-    el('div', { className: 'settings-background-row' }, [fileInput, removeButton]),
-    bgStatus,
-    scrimLabel,
-    scrimInput
-  );
-
-  const aboutSection = el('section', { className: 'settings-section settings-about', attrs: { 'aria-labelledby': 'settings-about-title' } }, [
-    el('h2', { id: 'settings-about-title', text: '关于 0.7.1 壳子' }),
-    el('p', { className: 'muted', text: '当前先把接管外壳、模块导航和外观系统搭好。日程、成绩、考勤、资料库等模块目前可打开校宝原页，数据接入会在后续版本完成。' })
-  ]);
-
-  mount.append(header, moduleSection, skinSection, backgroundSection, aboutSection);
-}
-
-function openSettings() {
-  if (activeView !== 'settings') previousView = activeView;
-  activeView = 'settings';
-  renderSettings();
-  setView('settings');
-  renderNav();
-  const title = $('settings-title');
-  if (title) title.focus();
-  scrollToTop();
-}
-
-function closeSettings() {
-  const fallback = MODULES.find(module => module.id === previousView && prefs.enabled[module.id] && module.status !== 'external');
-  openModule(fallback ? fallback.id : (viewableModules(prefs)[0]?.id || 'assignments'));
-}
-
-export function mountShell() {
-  applySkin();
-  renderNav();
-  setView('assignments');
-  void loadSavedBackground();
-  const settingsButton = $('shell-settings');
-  if (settingsButton) {
-    settingsButton.addEventListener('click', () => {
-      if (activeView === 'settings') closeSettings();
-      else openSettings();
-    });
+    if(cache||!account)globalThis.chrome?.runtime?.sendMessage?.({type:'reminders:badge',account:account||null,count:cache?.items?.filter(t=>t.learningTaskState===2).length||0})?.catch(()=>{});
+    paint();
   }
-  // Keep the DOM safe if the guard element is absent in a future embed.
-  return { openModule, openSettings, closeSettings };
+  let leftAt = 0;
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden)leftAt=Date.now();
+    else if(leftAt&&Date.now()-leftAt>30000&&bridge?.state().account&&!bridge.state().busy){
+      leftAt=0;
+      void bridge.verify().catch(()=>toast('未能核对当前登录。请重新同步。'));
+    }
+  });
+  return {bind(api){bridge=api;paint()},update,openModule:go,
+    clear(id){clearAcademic(id);clearLibrary(id)}};
 }

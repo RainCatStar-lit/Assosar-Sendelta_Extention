@@ -4,70 +4,107 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>Assosar · 作业工作台</title>
+  <title>Assosar A · 学习空间</title>
   <link rel="stylesheet" href="workspace.css">
+  <link rel="stylesheet" href="assignment.css">
+  <link rel="stylesheet" href="assistant.css">
+  <link rel="stylesheet" href="academic.css">
+  <link rel="stylesheet" href="reminder-options.css">
+  <link rel="stylesheet" href="controls.css">
   <script type="module" src="workspace.mjs"></script>
 </head>
 <body>
-  <a class="skip-link" href="#list-title">跳到作业列表</a>
-  <header class="masthead shell-bar">
-    <a class="identity" href="workspace.html" aria-label="Assosar 学习工作台首页">
-      <div class="brand-mark" aria-hidden="true">s<span>·</span></div>
-      <div><p class="brand">ASSOSAR</p><p class="brand-caption">把注意力留给学习</p></div>
-    </a>
-    <nav id="shell-nav" class="shell-nav" aria-label="功能模块"></nav>
-    <div class="shell-actions">
-      <button id="shell-settings" class="quiet" type="button" aria-pressed="false">设置</button>
-      <div class="release-tag">内测版 · 0.7.1 beta 1</div>
-      <button id="panel-close" type="button" hidden>退出接管</button>
+  <a class="skip-link" href="#page-heading">跳到主要内容</a>
+  <button id="scrim" aria-label="关闭导航" hidden></button>
+  <aside id="sidebar" aria-label="学习空间">
+    <button id="brand" type="button"><img src="mark.svg" width="37" height="37" alt="">Assosar<span>A</span></button>
+    <button id="find" type="button" data-icon="search">搜索<kbd>Ctrl K</kbd></button>
+    <nav id="shell-nav" aria-label="功能模块"></nav>
+    <div class="side-end">
+      <button id="shell-settings" class="nav-item" data-icon="settings">设置</button>
+      <button id="panel-close" class="nav-item" data-icon="back" hidden>退出接管</button>
+      <a class="nav-item" id="native" rel="noopener noreferrer" target="_blank" data-icon="external">打开校宝原页</a>
     </div>
-  </header>
-  <main id="shell-view-assignments" class="shell-view" data-view="assignments">
-    <section class="workspace-intro" aria-labelledby="page-title">
-      <div><p class="eyebrow">YOUR STUDY DESK</p><h1 id="page-title">作业，有条不紊。</h1><p class="intro-copy">找作业、准备答案、核对交上。一个工作台就够了。</p></div>
-      <p class="local-note">草稿留在本机<br><strong>只有确认后，才交给学校。</strong></p>
-    </section>
-    <section class="overview" aria-label="当前已同步列表统计，不受搜索筛选影响">
-      <div class="metric"><p>本学期作业</p><strong id="stat-total">—</strong><div class="metric-caption">已同步列表</div></div>
-      <div class="metric metric-pending"><p>待提交</p><strong id="stat-pending">—</strong><div class="metric-caption">状态为未提交</div></div>
-      <div class="metric"><p>已逾期未交</p><strong id="stat-overdue">—</strong><div class="metric-caption">按截止时间计算</div></div>
-      <div class="metric"><p>已提交 / 批改</p><strong id="stat-submitted">—</strong><div class="metric-caption">学校列表状态</div></div>
-    </section>
-    <div class="syncbar">
-      <div class="sync-copy"><p id="summary">尚未加载作业</p><p id="sync-status" role="status" aria-live="polite">正在检查校宝登录状态…</p></div>
-      <div class="sync-actions"><a class="panel-full-link" href="workspace.html" target="_blank" rel="noopener noreferrer">独立打开 ↗</a><button id="refresh" type="button">同步作业</button></div>
+  </aside>
+  <div id="canvas">
+   <div id="sheet">
+    <header id="topbar">
+      <button id="nav-show" data-icon="menu" class="round" aria-label="打开导航"></button>
+      <div class="head-title"><h1 id="page-heading" tabindex="-1">今天</h1><p id="page-date"></p></div>
+      <div class="top-actions">
+        <button id="mobile-find" data-icon="search" aria-label="搜索" class="round"></button>
+        <button id="privacy" class="round" title="隐藏成绩" aria-label="隐藏成绩"></button>
+        <button id="sync-all" data-icon="refresh" class="round" title="同步" aria-label="同步"></button>
+        <button id="customize" class="round" data-icon="sliders" title="编辑首页" aria-label="编辑首页"></button>
+      </div>
+    </header>
+    <div id="alert-bar" role="status" hidden></div>
+    <div id="content"></div>
+  <main id="shell-view-assignments" class="shell-view" hidden data-view="assignments">
+    <div class="task-toolbar">
+      <section class="overview" aria-label="当前已同步列表统计，不受搜索筛选影响">
+        <div class="metric">全部<strong id="stat-total">—</strong></div>
+        <div class="metric">待提交<strong id="stat-pending">—</strong></div>
+        <div class="metric" title="待提交中已经逾期的作业">逾期<strong id="stat-overdue">—</strong></div>
+        <div class="metric">已提交<strong id="stat-submitted">—</strong></div>
+      </section>
+      <div class="syncbar">
+        <div class="sync-copy"><p id="summary">尚未加载作业</p><p id="sync-status" role="status" aria-live="polite">正在检查校宝登录状态…</p></div>
+        <button id="retry-lock" type="button" hidden>重新连接</button>
+        <button id="refresh" type="button" disabled>同步作业</button>
+      </div>
     </div>
     <div class="layout">
       <section class="card list-card" aria-labelledby="list-title">
         <div class="section-head">
           <div class="heading-row"><h2 id="list-title" tabindex="-1">作业清单</h2><div id="list-count" class="count-label" aria-live="polite">等待同步</div></div>
           <label class="sr-only" for="search">搜索作业或科目</label>
-          <input id="search" type="search" placeholder="搜索作业或科目…" autocomplete="off" disabled>
+          <div class="task-search" data-icon="search"><input id="search" type="search" placeholder="搜索作业或科目" autocomplete="off" disabled></div>
           <div class="list-options">
             <label class="check"><input id="pending-only" type="checkbox" disabled> 仅未提交</label>
-            <label class="sort-label" for="sort-mode">排序 <select id="sort-mode" disabled><option value="subject">按科目</option><option value="deadline">按截止时间</option></select></label>
+            <label class="sort-label" for="sort-mode"><span class="sr-only">排序</span><select id="sort-mode" disabled><option value="agenda">按日期分组</option><option value="subject">按科目</option><option value="deadline">按截止时间</option></select></label>
           </div>
         </div>
         <div id="list"><p class="empty-copy">同步后，你的本学期作业会出现在这里。</p></div>
       </section>
       <section class="card detail" id="detail" aria-labelledby="detail-title">
-        <div class="detail-heading"><button id="back-list" type="button">← 返回清单</button><div class="detail-label">ASSIGNMENT</div><h2 id="detail-title" tabindex="-1">从一份作业开始</h2></div>
-        <p id="detail-meta" class="muted">从左侧清单选择作业，在这里查看要求、写答案或添加附件。</p>
+        <div class="detail-heading">
+          <div class="task-actions">
+            <button id="back-list" type="button">‹ 返回清单</button>
+            <button id="task-pin" type="button" aria-pressed="false">置顶</button>
+            <button id="task-done" type="button" aria-pressed="false" aria-describedby="mark-info">标为本地完成</button>
+          </div>
+          <p id="mark-info" role="status" class="muted"></p>
+          <h2 id="detail-title" tabindex="-1">选择作业</h2>
+          <p id="detail-meta" class="muted"></p>
+          <p id="task-countdown"></p>
+        </div>
         <div id="detail-empty" class="detail-empty">
-          <svg viewBox="0 0 80 80" width="80" height="80" fill="none" aria-hidden="true"><rect x="19" y="12" width="44" height="56" rx="8" stroke="currentColor" stroke-width="2"/><path d="M30 28h22M30 38h22M30 48h12M14 22v40a10 10 0 0010 10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-          <h3>准备好，再交上。</h3><p>草稿与文件先保存在本机。<br>每次提交前，都有一次完整核对。</p>
+          <svg viewBox="0 0 80 80" width="76" height="76" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M23 15h-2a8 8 0 0 0-8 8v41a8 8 0 0 0 8 8h38a8 8 0 0 0 8-8V23a8 8 0 0 0-8-8h-2"/>
+            <rect x="27" y="9" width="26" height="13" rx="6"/>
+            <path d="m24 40 4 4 7-9m6 5h15M24 56h8m9 0h15"/>
+          </svg>
+          <h3>选择一份作业</h3>
+          <p>查看要求、整理附件，或继续写本机草稿。</p>
+          <button id="next-pending" type="button" hidden>打开最近待交作业</button>
         </div>
         <div id="task-pane" hidden>
           <section class="segment requirements" aria-labelledby="requirements-title">
-            <div class="heading-row"><h3 id="requirements-title"><span class="step-number" aria-hidden="true">01</span> 作业要求</h3><button id="reload-detail" class="quiet" type="button">重读详情</button></div>
+            <div class="heading-row"><h3 id="requirements-title">作业要求</h3><button id="reload-detail" class="quiet" type="button">刷新详情</button></div>
             <p id="detail-status" role="status" class="muted"></p>
             <p id="description" class="description" hidden></p>
             <ul id="attachments" class="attachments" hidden></ul>
+            <section id="teacher-feedback" hidden>
+              <h4>老师反馈</h4>
+              <strong id="task-grade" hidden></strong>
+              <p id="teacher-comment" class="description" hidden></p>
+            </section>
           </section>
           <section class="segment answer-section" aria-labelledby="answer-title">
-            <h3 id="answer-title"><span class="step-number" aria-hidden="true">02</span> 准备答案</h3>
-            <div class="heading-row"><label for="draft" class="field-label">文字答案</label><div class="field-note">最多 1000 字 · 自动保存到本机</div></div>
-            <textarea id="draft" rows="6" maxlength="1000" placeholder="在这里写答案。也可以只添加附件，不填文字。" disabled></textarea>
+            <h3 id="answer-title">准备答案</h3>
+            <div class="heading-row"><label for="draft" class="field-label">文字答案</label><div class="field-note"><span id="draft-count">0</span> / 1000</div></div>
+            <textarea id="draft" rows="4" maxlength="1000" placeholder="输入答案，或直接添加附件…" disabled></textarea>
             <p id="draft-status" role="status" class="muted"></p>
             <h4 id="upload-title" class="field-label">附件（可选）</h4>
             <div id="drop" class="drop">
@@ -75,7 +112,8 @@
               <input id="files" type="file" multiple aria-describedby="file-hint" disabled>
               <p id="file-hint" class="muted">最多 10 个文件，单个不超过 25 MiB。添加到本机不等于交作业。</p>
             </div>
-            <p id="queue-status" role="status" class="muted"></p>
+            <progress id="queue-progress" aria-label="当前上传文件进度" hidden></progress>
+            <p id="queue-status" role="status" aria-live="polite" aria-atomic="true" class="muted"></p>
             <ul id="queue" class="queue"></ul>
             <details class="advanced-upload">
               <summary>需要提前准备附件？</summary>
@@ -85,15 +123,15 @@
             </details>
           </section>
           <section class="segment submission" aria-labelledby="submit-title">
-            <h3 id="submit-title"><span class="step-number" aria-hidden="true">03</span> 核对并交上</h3>
-            <p id="submit-status" role="status" aria-live="polite" aria-atomic="true" class="submit-result">尚未查询学校记录。先准备答案，再点击「交这份作业」。</p>
+            <h3 id="submit-title" class="sr-only">核对并提交</h3>
+            <p id="submit-status" role="status" aria-live="polite" aria-atomic="true" class="submit-result">下一步核对答案，确认后才会提交。</p>
             <div class="upload-actions submission-actions">
               <button id="prepare-submit" class="primary" type="button" aria-describedby="submit-next-hint" disabled>交这份作业</button>
               <button id="verify-submit" type="button" disabled>查询是否已交</button>
             </div>
-            <p id="submit-next-hint" class="muted">下一步先核对，确认后才真实提交。首次提交已关闭的普通作业也可明确确认后尝试一次，但学校可能拒绝。不覆盖已有云端答案，不自动重试。</p>
+            <p id="submit-next-hint" class="sr-only">下一步先核对，确认后才真实提交。首次提交已关闭的普通作业也可明确确认后尝试一次，但学校可能拒绝。不覆盖已有云端答案，不自动重试。</p>
             <div id="submit-review" class="submit-review" hidden>
-              <p class="eyebrow">REVIEW BEFORE SENDING</p><h4 tabindex="-1" id="review-title">最后核对一次</h4>
+              <h4 tabindex="-1" id="review-title">最后核对一次</h4>
               <p id="submit-summary" class="description"></p>
               <p id="submit-answer" class="description review-answer"></p>
               <ul id="submit-files"></ul>
@@ -106,7 +144,7 @@
       </section>
     </div>
     <section class="tools" aria-labelledby="tools-title">
-      <div class="heading-row tools-heading"><h2 id="tools-title">更多工具</h2><p class="muted">按需展开，不打断交作业</p></div>
+      <div class="heading-row tools-heading"><h2 id="tools-title">作业工具</h2></div>
       <details id="batch-attachments" class="card tool-card batch-attachments">
         <summary>附件汇总与批量下载<span class="tool-caption">先预览，再选择下载</span></summary>
         <p class="muted">默认只汇总老师发在作业中的任务附件。更改筛选、刷新或切换账号会清空预览；已交给浏览器的文件仍可在下载记录中查看。</p>
@@ -122,7 +160,7 @@
       </details>
       <details id="reminder-panel" class="card tool-card">
         <summary>作业提醒<span class="tool-caption">只在本机通知，默认关闭</span></summary>
-        <p class="muted">浏览器运行时约每 30 分钟检查新作业与未来 24 小时截止的未提交作业。通知只显示数量，不含作业标题，不发送到其他服务器。</p>
+        <p class="muted">浏览器运行时约每 30 分钟检查一次，默认提醒新作业与 24 小时内截止的未提交作业。在设置中可调整通知内容、免打扰和角标。通知不含作业标题与分数。</p>
         <button id="reminder-toggle" type="button" disabled>开启提醒</button><p id="reminder-status" class="muted" role="status">请先登录校宝并同步作业。</p>
       </details>
       <details id="probe-panel" class="card tool-card">
@@ -131,23 +169,20 @@
         <button id="run-probe" type="button" disabled>发送一次测试 PNG</button><p id="probe-status" role="status" class="muted">尚未运行。</p>
       </details>
     </section>
-    <footer class="footer"><div><p class="footer-brand">ASSOSAR <span>作业工作台 · 内测版</span></p><p>草稿与附件队列保存在当前浏览器，按账号隔离。非学校官方产品。</p></div><button id="clear" class="quiet" type="button" disabled>管理本地数据</button></footer>
+    <footer class="footer"><div><p>草稿与附件队列保存在当前浏览器，按账号隔离。非学校官方产品。</p></div><button id="clear" class="quiet" type="button" disabled>管理本地数据</button></footer>
     <section class="card local-settings" id="clear-panel" aria-labelledby="clear-title" hidden>
       <h2 id="clear-title">清除当前账号的本地数据？</h2>
-      <p>将删除作业缓存、草稿、附件队列和提交防重标记，不会删除学校记录。请先备份重要草稿；不要用清数据绕过防重锁，清除记录不能证明学校未收到请求。</p>
+      <p>将删除作业缓存、草稿、附件队列、个人标记、成绩历史和提交防重标记，不会删除学校记录。请先备份重要草稿；不要用清数据绕过防重锁，清除记录不能证明学校未收到请求。</p>
       <div class="heading-row"><button id="clear-cancel" type="button">取消</button><button id="clear-confirm" class="danger" type="button">清除本地数据</button></div>
     </section>
   </main>
-  <section id="shell-view-placeholder" class="shell-view shell-view-page shell-placeholder" aria-labelledby="placeholder-title" hidden>
-    <div class="shell-placeholder-art" aria-hidden="true"><span id="placeholder-index">02</span><i></i><i></i><i></i></div>
-    <p class="eyebrow" id="placeholder-kicker">MODULE</p>
-    <h1 id="placeholder-title" class="shell-display" tabindex="-1">模块</h1>
-    <p id="placeholder-description" class="shell-lead"></p>
-    <p class="shell-note">0.7.1 壳子阶段：这个模块还没有接入数据，你仍可以从下方打开校宝原页。</p>
-    <a id="placeholder-link" class="shell-link" href="workspace.html" target="_blank" rel="noopener noreferrer">打开校宝原页 ↗</a>
-  </section>
-  <section id="shell-view-settings" class="shell-view shell-view-page shell-settings" aria-labelledby="settings-title" hidden>
-    <div id="settings-mount"></div>
-  </section>
+   </div>
+  </div>
+  <dialog id="spotlight" aria-label="搜索">
+    <div class="spot-head" data-icon="search"><input id="query" type="search" aria-label="搜索内容" placeholder="搜索作业、课程、资料或功能" autocomplete="off"><button type="button" id="spot-close" aria-label="取消搜索">取消</button></div>
+    <div id="hits"></div>
+  </dialog>
+  <dialog id="preview" aria-label="文件预览"></dialog>
+  <div role="status" id="toast" hidden></div>
 </body>
 </html>

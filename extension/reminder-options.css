@@ -1,0 +1,44 @@
+.notice-options { min-width: 0; font-size: 14px; line-height: 1.5; }
+.notice-options .notice-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  min-width: 0; margin: 0; padding: 13px 0; color: var(--ink);
+}
+.notice-options h2 { margin: 0; }
+.notice-options .notice-row:first-child { padding: 0; }
+.notice-options label.notice-row,
+.notice-options .notice-deadlines { border-top: 1px solid var(--line); cursor: pointer; }
+.notice-options .notice-deadlines { padding: 13px 0; cursor: default; }
+.notice-options .notice-caption { display: block; margin: 3px 0 0; font-size: 12px; color: var(--muted); font-weight: 400; }
+.notice-options > p[role="status"] { margin-bottom: 14px; }
+.notice-options .notice-row > span { min-width: 0; overflow-wrap: anywhere; }
+.notice-options strong { font-size: 14px; font-weight: 550; }
+.notice-options .notice-row > .notice-toggle {
+  appearance: none; width: 43px; height: 26px; min-height: 0; flex: 0 0 43px;
+  background: color-mix(in srgb, var(--muted) 36%, transparent); border: none;
+  margin: 0; padding: 2px; border-radius: 99px; cursor: pointer; transition: background-color .18s;
+}
+.notice-options .notice-row > .notice-toggle::before {
+  display: block; width: 22px; height: 22px; border-radius: 50%;
+  content: ""; background: #fff; box-shadow: 0 1px 4px #0003; transition: transform .18s;
+}
+.notice-options .notice-row > .notice-toggle:checked { background: var(--green); }
+.notice-options .notice-row > .notice-toggle:checked::before { transform: translateX(17px); }
+.notice-options .notice-chips, .notice-options .notice-times {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin-top: 10px;
+}
+.notice-options .notice-chips label { position: relative; margin: 0; cursor: pointer; }
+.notice-options .notice-chips input {
+  position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; min-height: 0; margin: 0; cursor: pointer;
+}
+.notice-options .notice-chips span {
+  display: block; padding: 6px 12px; font-size: 13px; font-weight: 500;
+  border-radius: 99px; background: var(--soft); color: var(--muted);
+}
+.notice-options .notice-chips input:checked + span { color: #fff; background: var(--blue); }
+.notice-options .notice-chips input:focus-visible + span,
+.notice-options .notice-toggle:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+.notice-options .notice-times { color: var(--muted); margin: 0 0 12px; font-size: 13px; }
+.notice-options .notice-times input { width: auto; max-width: 100%; }
+@media (prefers-reduced-motion: reduce) {
+  .notice-options .notice-row > .notice-toggle, .notice-options .notice-row > .notice-toggle::before { transition: none; }
+}

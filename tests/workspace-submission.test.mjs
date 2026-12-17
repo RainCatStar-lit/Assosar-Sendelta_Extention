@@ -43,13 +43,14 @@ async function until(predicate, label) {
   for (let n = 0; n < 100; n++) { if (predicate()) return; await new Promise(resolve => setImmediate(resolve)); }
   assert.fail(`Did not settle: ${label}`);
 }
-async function setup(t, { saveMode = 'success', closed = false, uploadMode = 'success', subjectName = '模拟科目', detailSubjectName = subjectName, initialState = 2, initialRemark = '', initialDocuments = [] } = {}) {
+async function setup(t, { saveMode = 'success', closed = false, uploadMode = 'success', deferredUpload, lockBlocked = false, subjectName = '模拟科目', detailSubjectName = subjectName, initialState = 2, initialRemark = '', initialDocuments = [] } = {}) {
   const html = await readFile(new URL('../extension/workspace.html', import.meta.url), 'utf8');
   const nodes = {}, markerWrites = [];
   for (const match of html.matchAll(/<([\w-]+)\b([^>]*\bid="([^"]+)"[^>]*)>/g)) {
     const node = new Element(match[1]); node.id = match[3]; node.disabled = /\bdisabled\b/.test(match[2]); node.hidden = /\bhidden\b/.test(match[2]); nodes[node.id] = node;
   }
-  const globals = { document: { getElementById: id => { assert.ok(nodes[id], `Missing real HTML id ${id}`); return nodes[id]; }, createElement: tag => new Element(tag), createDocumentFragment: () => new Element('#fragment'), addEventListener() {}, body: new Element('body') }, window: { addEventListener() {} }, location: { hash: '' }, navigator: { locks: { request: (_name, _options, callback) => callback({}) } }, chrome: { runtime: { sendMessage: async () => ({ enabled: false }) }, downloads: { onChanged: { addListener() {} } } }, indexedDB: fakeDatabase(markerWrites), IDBKeyRange: { bound: (lower, upper) => ({ lower, upper }) } };
+  let lockAvailable = !lockBlocked;
+  const globals = { document: { getElementById: id => { assert.ok(nodes[id], `Missing real HTML id ${id}`); return nodes[id]; }, createElement: tag => new Element(tag), createDocumentFragment: () => new Element('#fragment'), addEventListener() {}, body: new Element('body') }, window: { addEventListener() {} }, location: { hash: '' }, navigator: { locks: { request: (_name, _options, callback) => callback(lockAvailable ? {} : null) } }, chrome: { runtime: { sendMessage: async () => ({ enabled: false }) }, downloads: { onChanged: { addListener() {} } } }, indexedDB: fakeDatabase(markerWrites), IDBKeyRange: { bound: (lower, upper) => ({ lower, upper }) } };
   const descriptors = Object.fromEntries(Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   for (const [key, value] of Object.entries(globals)) Object.defineProperty(globalThis, key, { configurable: true, value });
   t.after(() => { for (const key of Object.keys(globals)) if (descriptors[key]) Object.defineProperty(globalThis, key, descriptors[key]); else delete globalThis[key]; });
@@ -66,6 +67,7 @@ async function setup(t, { saveMode = 'success', closed = false, uploadMode = 'su
       case '/api/LearningTask/UploadDocument': {
         assert.equal(options.method, 'POST'); assert.ok(options.body instanceof FormData);
         const file = options.body.get('fileBase'); assert.ok(file instanceof File); uploads.push(file);
+        if (deferredUpload) await deferredUpload;
         if (uploadMode === 'network-error') throw new TypeError('Simulated upload failure');
         data = { url: uploadedUrl }; break;
       }
@@ -82,6 +84,15 @@ async function setup(t, { saveMode = 'success', closed = false, uploadMode = 'su
     return Response.json({ state: 0, data });
   });
   await import(`../extension/workspace.mjs?dom-test=${crypto.randomUUID()}`);
+  if (lockBlocked) {
+    await until(() => !nodes['retry-lock'].hidden && !nodes['retry-lock'].disabled, 'lock failure');
+    assert.match(nodes['sync-status'].textContent, /其他标签页/);
+    await nodes['retry-lock'].click();
+    assert.equal(nodes.refresh.disabled, true);
+    assert.equal(requests.length, 0, 'no network until ownership');
+    lockAvailable = true;
+    await nodes['retry-lock'].click();
+  }
   await until(() => !nodes.refresh.disabled && nodes.list.querySelectorAll('button').length === 1, 'initial refresh');
   await nodes.list.querySelectorAll('button')[0].click();
   await until(() => !nodes.draft.disabled && !nodes['prepare-submit'].disabled, 'task selection');
@@ -463,4 +474,37 @@ test('actual workspace DOM events: remote content arriving after a closed previe
   assert.equal(nodes['submit-confirm'].disabled, true);
   assert.equal(saves.length, 0);
   assert.equal(markerWrites.length, 0);
+});
+
+test('retry waits for owning tab to release the lock without reloading or requesting data early', async t => {
+  const { nodes, requests, saves } = await setup(t, { lockBlocked: true });
+  assert.equal(nodes['retry-lock'].hidden, true);
+  assert.equal(nodes.refresh.disabled, false);
+  assert.ok(requests.includes('/api/LearningTask/GetList'));
+  assert.equal(saves.length, 0);
+});
+
+test('queue progress uses file count and hides the write-ahead error until the upload actually fails', async t => {
+  const { promise, resolve } = Promise.withResolvers();
+  const { nodes, uploads, saves } = await setup(t, { deferredUpload: promise });
+  nodes.files.files = [new File(['a'], 'first.txt'), new File(['b'], 'second.txt')];
+  await nodes.files.fire('change');
+  await until(() => !nodes['upload-pending'].disabled, 'files queued');
+  const attempt = nodes['prepare-submit'].click();
+  await until(() => uploads.length === 1, 'first file in flight');
+  try {
+    assert.equal(nodes['queue-progress'].hidden, false);
+    assert.equal(nodes['queue-progress'].max, 2);
+    assert.equal(nodes['prepare-submit'].disabled, true);
+    assert.match(nodes['prepare-submit'].textContent, /1\/2/);
+    assert.match(nodes['queue-status'].textContent, /1\/2/);
+    assert.equal(nodes.queue.firstElementChild.dataset.state, 'uploading');
+    assert.doesNotMatch(nodes.queue.firstElementChild.children[1].textContent, /未确认|失败/);
+  } finally { resolve(); }
+  await attempt;
+  assert.equal(nodes['queue-progress'].hidden, true);
+  assert.equal(uploads.length, 2);
+  assert.equal(nodes['submit-review'].hidden, false);
+  assert.equal(nodes['submit-confirm'].disabled, true);
+  assert.equal(saves.length, 0);
 });
