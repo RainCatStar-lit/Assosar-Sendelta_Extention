@@ -4,6 +4,8 @@
 body{font:inherit;--bg:#f4f6fa;--ink:#191b22;--muted:#697485;--soft:#f1f4f8;--blue:#066ddc;--green:#148451;--orange:#bf5d09;--red:#d63e36;--card:#fff;--line:#e4e8f0;--sidebar:#edf1f7;--shadow:0 3px 14px #26355208,0 1px 3px #16315406;--rail:230px;--gap:20px;--tint:color-mix(in srgb,var(--blue) 11%,transparent);color-scheme:light;margin:0;color:var(--ink);background-color:var(--bg);overflow:hidden}
 body[data-skin=pine]{--bg:#f2f6f5;--sidebar:#e7efec;--blue:#057760;--line:#dbe6e1;--soft:#eef5f1}
 body[data-skin=cream]{--bg:#f9f6f0;--sidebar:#f0ece3;--soft:#f8f5ef;--line:#ede5d9;--card:#fffefb;--ink:#26211f}
+/* paper was listed in SKINS but had no rule, so choosing 浅色 looked broken. */
+body[data-skin=paper]{--bg:#faf7f2;--sidebar:#f2ece3;--soft:#f7f2ea;--line:#e7dfd1;--card:#fffdf9;--ink:#2a2520;--muted:#7d7368;color-scheme:light}
 body[data-skin=midnight]{color-scheme:dark}
 @media(prefers-color-scheme:dark){body:not([data-skin]){color-scheme:dark}}
 @supports (color:light-dark(red,blue)){
@@ -80,7 +82,7 @@ kbd{margin-left:auto;letter-spacing:0;font:500 11px system-ui;opacity:.86}
 #shell-nav,.side-end{display:grid;gap:4px}
 .side-end{margin-top:auto;padding-top:12px;border-top:1px solid var(--line)}
 .side-caption{margin:21px 14px 6px;font-size:12px;color:var(--muted);font-weight:600}
-#sidebar .nav-item{font-size:14px;display:flex;align-items:center;gap:11px;min-height:42px;padding:10px 14px;border-radius:11px;color:var(--ink);text-decoration:none}
+#sidebar .nav-item{font-size:14px;display:flex;align-items:center;gap:11px;min-height:42px;padding:10px 14px;border-radius:11px;color:var(--ink);text-decoration:none;transition:background-color .18s ease,color .18s ease,transform .14s ease}
 #sidebar .nav-item svg:first-child{margin:0;color:var(--blue)}
 #sidebar .nav-item svg:nth-child(2),.side-count{margin-left:auto;color:var(--muted)}
 #sidebar .side-end svg:first-child{color:var(--muted)}
@@ -99,8 +101,15 @@ kbd{margin-left:auto;letter-spacing:0;font:500 11px system-ui;opacity:.86}
 #mobile-find,#nav-show{display:none}
 #sync-all:disabled svg{animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-@keyframes appear{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
-#content>div,#shell-view-assignments{animation:appear .24s ease-out}
+/* Module switch: direction follows the sidebar order (down = from below). */
+@keyframes view-in{from{opacity:0;transform:translateY(var(--enter-y,10px))}to{opacity:1;transform:translateY(0)}}
+.view-enter{animation:view-in .28s cubic-bezier(.2,.75,.3,1) both}
+.view-enter .home-grid>*{animation:view-in .3s cubic-bezier(.2,.75,.3,1) both}
+.view-enter .home-grid>:nth-child(2){animation-delay:.035s}
+.view-enter .home-grid>:nth-child(3){animation-delay:.07s}
+.view-enter .home-grid>:nth-child(4){animation-delay:.105s}
+.view-enter .home-grid>:nth-child(5){animation-delay:.14s}
+.heading-enter{animation:view-in .22s cubic-bezier(.2,.75,.3,1) both;--enter-y:6px}
 #alert-bar{margin:0 0 15px;padding:10px 14px;color:var(--orange);border-radius:12px;background:var(--card);font-size:13px}
 #toast{position:fixed;bottom:40px;left:50%;transform:translateX(-50%);padding:11px 22px;background:var(--ink);color:var(--bg);border-radius:30px;z-index:80;box-shadow:0 3px 20px #0002}
 .a-block,.card{background:var(--card);border:1px solid color-mix(in srgb,var(--line) 66%,transparent);border-radius:21px;box-shadow:var(--shadow);padding:22px;min-width:0}
@@ -246,3 +255,4 @@ dialog::backdrop,#scrim{background:#18233c38;backdrop-filter:blur(6px)}
 }
 @media(max-width:353px){#mobile-find{display:none}#sheet{padding-inline:9px}.a-dot{display:none}.a-next .a-more{right:12px}.a-when{max-width:86%}.home-grid .a-block{padding:13px}#topbar{gap:6px}.a-deadline{font-size:11px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+/* Keep the title's vertical slide subtle; opacity does the heavy lifting. */

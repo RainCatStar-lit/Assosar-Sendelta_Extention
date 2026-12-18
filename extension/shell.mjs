@@ -182,7 +182,7 @@ export function mountShell(){
   const all=[home,...MODULES,settings],lookup=id=>all.find(m=>m.id===id);
   let bridge,cleanup,owner,hiddenScores=read('assosar-a-privacy',false)===true;
   let loaded=new Map(),library=[],generation=0;
-  let selected=0,results=[];
+  let selected=0,results=[],enterDir=0;
   const nav=$('shell-nav'),content=$('content'),panel=$('shell-view-assignments'),dialog=$('spotlight');
   if(location.hash==='#panel')activeView='assignments';
   const phone=matchMedia('(max-width: 800px)');
@@ -228,7 +228,23 @@ export function mountShell(){
     const m=lookup(id);if(!m)return;
     if(activeView==='assistant'&&id==='assistant'){menu(false);return}
     if(m.status==='external'){window.open(schoolURL(m.externalUrl),'_blank','noopener,noreferrer');return}
+    // Direction follows the sidebar order: moving down slides the new view in
+    // from below, moving up from above, so the motion matches where the click was.
+    const order=[home,...visibleModules(prefs),settings].map(x=>x.id);
+    const from=order.indexOf(activeView),to=order.indexOf(id);
+    enterDir=from<0||to<0||from===to?0:Math.sign(to-from);
     menu(false);activeView=id;paint();$('canvas').scrollTop=0;$('page-heading').focus({preventScroll:true});
+  }
+  function playEnter(node,dir){
+    if(!node||!dir)return;
+    node.style.setProperty('--enter-y',dir>0?'16px':'-16px');
+    node.classList.remove('view-enter');
+    void node.offsetWidth;
+    node.classList.add('view-enter');
+    const title=$('page-heading');
+    title.classList.remove('heading-enter');
+    void title.offsetWidth;
+    title.classList.add('heading-enter');
   }
   function context(){
     const {account,cache}=bridge.state(),semester=cache?.semester,items=cache?.items||[],g=generation;
@@ -262,10 +278,12 @@ export function mountShell(){
   }
   function paint(){
     if(!bridge)return;
+    const dir=enterDir;enterDir=0;
     const {account,cache,lockBlocked,busy}=bridge.state();
     if(typeof cleanup==='function')cleanup();cleanup=null;
     renderNav();
     const section=el('div','view-'+activeView);content.replaceChildren(section);
+    playEnter(activeView==='assignments'?panel:section,dir);
     const title=lookup(activeView).name;
     $('page-heading').textContent=title;document.title=title+' · Assosar A';
     $('page-date').textContent=activeView==='home'?new Intl.DateTimeFormat('zh-CN',{month:'long',day:'numeric',weekday:'long',timeZone:'Asia/Shanghai'}).format(new Date()):'';
