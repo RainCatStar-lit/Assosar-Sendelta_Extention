@@ -830,7 +830,19 @@ $('run-probe').addEventListener('click', async () => {
 $('refresh').addEventListener('click', refresh);
 $('search').addEventListener('input', renderList);
 $('pending-only').addEventListener('change', renderList);
-$('sort-mode').addEventListener('change', renderList);
+// Remember the chosen sort order so reopening the workspace keeps the user's view.
+{
+  const SORT_KEY = 'assosar-a-sort-v1';
+  const allowed = ['agenda', 'subject', 'deadline'];
+  try {
+    const saved = localStorage.getItem(SORT_KEY);
+    if (allowed.includes(saved)) $('sort-mode').value = saved;
+  } catch { /* Storage may be blocked; the default still works. */ }
+  $('sort-mode').addEventListener('change', () => {
+    try { localStorage.setItem(SORT_KEY, $('sort-mode').value); } catch { /* optional */ }
+    renderList();
+  });
+}
 $('reload-detail').addEventListener('click', loadDetail);
 $('files').addEventListener('change', (event) => {
   addFiles(event.currentTarget.files);

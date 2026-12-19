@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import { layout,widgets } from '../extension/dashboard.mjs';
+import { readFile, stat } from 'node:fs/promises';
+import { layout,widgets,formatClock } from '../extension/dashboard.mjs';
 import { schoolURL,day } from '../extension/ui.mjs';
 import { safeLink,normalizeFile } from '../extension/library.mjs';
 import { EXTENSION_FILES } from '../scripts/build-beta.mjs';
-import { MODULES } from '../extension/features.mjs';
+import { MODULES, BUILTIN_WALLPAPERS } from '../extension/features.mjs';
 import { SITE } from '../extension/school.mjs';
 
 test('All native portal links keep route hashes, paths and opt out of takeover',()=>{
@@ -22,6 +22,12 @@ test('Home layout cannot lose the final widget or import non-registered widgets'
  assert.equal(cfg.order.length,Object.keys(widgets).length);
 });
 test('Local dates use UTC+8',()=>assert.equal(day(Date.parse('2026-12-15T16:00:00Z')),'2026-12-16'));
+test('Home clock uses UTC+8 and honors the seconds format',()=>{
+  const at=Date.parse('2026-12-15T16:05:09Z');
+  assert.equal(formatClock('hm',at),'00:05');
+  assert.equal(formatClock('hms',at),'00:05:09');
+  assert.equal(formatClock('unknown',0),'08:00');
+});
 test('Library accepts only valid https URLs or a single rooted path',()=>{
  for(const bad of ['javascript:void(0)','blob:abc','https://test:pwd@test.invalid','//example.invalid','/\\bad','http://site.invalid','data:text/plain,hi',undefined])assert.equal(safeLink(bad),'');
  assert.equal(safeLink('/handout.pdf'),SITE+'/handout.pdf');
@@ -38,5 +44,15 @@ test('Every runtime import, UI resource and manifest icon is on the release allo
  const manifest=JSON.parse(await readFile(new URL('../extension/manifest.json',import.meta.url)));
  for(const icon of Object.values(manifest.icons))assert.ok(names.has(icon));
  assert.deepEqual(manifest.host_permissions,[SITE+'/*']);
- assert.deepEqual(manifest.optional_host_permissions,['https://api.deepseek.com/*']);
+  assert.deepEqual(manifest.optional_host_permissions,['https://api.deepseek.com/*']);
+});
+
+test('Every built-in wallpaper is present and bundled on the release allowlist',async()=>{
+ const names=new Set(EXTENSION_FILES);
+ for(const item of BUILTIN_WALLPAPERS){
+   for(const file of [item.file,item.thumb]){
+     assert.ok(names.has(file),file);
+     assert.ok((await stat(new URL('../extension/'+file,import.meta.url))).size>0,file);
+   }
+ }
 });

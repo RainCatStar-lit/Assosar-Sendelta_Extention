@@ -107,9 +107,10 @@ export function mountWallpaperTone() {
       applyInk(sheet, '');
       applyInk(sheet, '', 'wallInk');
     }
-    // The shell owns the object URL. Never fetch an external image or retain
-    // the full-resolution decoder after making the in-memory thumbnail.
-    if (typeof url !== 'string' || !url.startsWith('blob:')) return;
+    // The shell owns the URL: a local upload blob or an extension-bundled
+    // wallpaper. Never fetch an external image or retain the full-resolution
+    // decoder after making the in-memory thumbnail.
+    if (typeof url !== 'string' || !(url.startsWith('blob:') || url.startsWith('chrome-extension://'))) return;
     pending = new Image();
     pending.onload = () => {
       try {

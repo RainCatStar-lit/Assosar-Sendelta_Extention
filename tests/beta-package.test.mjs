@@ -68,3 +68,17 @@ test('beta package takes only whitelisted files and verifies release and file ch
   assert.equal(createHash('sha256').update(zip).digest('hex'), result.sha256);
   assert.match(await readFile(result.zip + '.sha256', 'utf8'), new RegExp(`^${result.sha256}  assosar-0\\.6\\.0-beta\\.1\\.zip\\n$`));
 });
+test('beta package accepts the b-series version label', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'assosar-beta-b-test-'));
+  await mkdir(path.join(root, 'extension'));
+  await mkdir(path.join(root, 'docs'));
+  for (const name of EXTENSION_FILES) await writeFile(path.join(root, 'extension', name), name === 'manifest.json' ? JSON.stringify({ manifest_version: 3, name: 'Synthetic fixture', version: '0.8.3', version_name: '0.8.3-b1' }) : `synthetic ${name}`);
+  await writeFile(path.join(root, 'LICENSE'), 'synthetic license');
+  await writeFile(path.join(root, 'docs/INTERNAL_BETA.md'), 'synthetic beta instructions');
+  const result = await buildBeta(root);
+  assert.equal(result.version, '0.8.3-b1');
+  assert.equal(path.basename(result.zip), 'assosar-0.8.3-b1.zip');
+  const release = JSON.parse(await readFile(result.manifest, 'utf8'));
+  assert.equal(release.version, '0.8.3-b1');
+  assert.equal(release.manifestVersion, '0.8.3');
+});

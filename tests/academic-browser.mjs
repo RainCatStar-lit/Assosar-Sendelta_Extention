@@ -106,7 +106,7 @@ try {
     assert.equal(download.suggestedFilename(), 'Assosar-2026-12-14.ics');
     const text = await readFile(await download.path(), 'utf8');
     assert.ok(text.includes('SUMMARY:微积分') && !text.includes('英文阅读'));
-    await page.getByLabel('含待交作业').check();
+    await page.getByLabel('导出时含待交作业').check();
     const [combined] = await Promise.all([page.waitForEvent('download'), button('导出课表 .ics').click()]);
     assert.ok((await readFile(await combined.path(),'utf8')).includes('截止 · 英文阅读'));
     await button('下一周').click();

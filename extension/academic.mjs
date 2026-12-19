@@ -293,9 +293,139 @@ function errorText(error) {
   return error instanceof SchoolError ? error.message : '暂时无法读取，请重试或在校宝原页查看。';
 }
 
+const BLOCK_H = 68;   // one single-period course block, excluding the adjustable gap
+const ROW_GAP = 14;   // extra blank band between morning/afternoon and afternoon/evening
+const BREAK_MIN = 60; // a gap of at least this many minutes counts as a major break
+const ROW_MATCH_MIN = 15; // shifted start times (e.g. Monday 08:10 vs 08:00) share one row
+const MERGE_GAP = 20 * 60000; // short breaks inside a double period still count as one block
+const CHIP_GAP_KEY = 'assosar-schedule-gap-v1';
+const CHIP_GAP_DEFAULT = 4, CHIP_GAP_MAX = 12;
+
+function interfaceFontScale() {
+  if (typeof getComputedStyle !== 'function' || typeof document === 'undefined') return 1;
+  const value = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui-font-scale'));
+  return Number.isFinite(value) && value > 0 ? Math.min(1.6, Math.max(0.75, value)) : 1;
+}
+
+function loadChipGap() {
+  try {
+    const raw = localStorage.getItem(CHIP_GAP_KEY);
+    if (raw == null) return CHIP_GAP_DEFAULT;
+    const value = Math.round(Number(raw));
+    return Number.isFinite(value) ? Math.min(CHIP_GAP_MAX, Math.max(0, value)) : CHIP_GAP_DEFAULT;
+  } catch { return CHIP_GAP_DEFAULT; }
+}
+function saveChipGap(value) {
+  try { localStorage.setItem(CHIP_GAP_KEY, String(value)); } catch { /* storage may be unavailable */ }
+}
+
+// The school labels sections like "[1] TOEFL Reading"; the subject is the name without that tag.
+export function subjectName(name) {
+  const text = str(name);
+  const clean = text.replace(/^(?:(?:\[[^\]]*\]|【[^】]*】)\s*)+/u, '').trim();
+  return clean || text;
+}
+
+// Join consecutive sessions of the same subject into one block, allowing the short
+// break between periods and aggregating their details.
+export function mergeDaySchedule(entries, dayStart) {
+  const dayEnd = dayStart + DAY;
+  const items = entries
+    .filter(e => !e.allDay && e.start < dayEnd && e.end > dayStart)
+    .map(e => ({ ...e, start: Math.max(e.start, dayStart), end: Math.min(e.end, dayEnd) }))
+    .sort((a, b) => a.start - b.start || a.end - b.end);
+  const merged = [];
+  for (const item of items) {
+    const last = merged.at(-1);
+    if (last && item.start - last.end <= MERGE_GAP &&
+        subjectName(last.name) === subjectName(item.name)) {
+      last.end = Math.max(last.end, item.end);
+      last.parts.push(item);
+      last.name = subjectName(last.name);
+    } else {
+      merged.push({ ...item, parts: [item] });
+    }
+  }
+  return merged;
+}
+
+// Place overlapping blocks side by side: one lane per concurrent block in an overlap cluster.
+function layoutLanes(blocks) {
+  const sorted = [...blocks].sort((a, b) => a.start - b.start || a.end - b.end);
+  let index = 0;
+  while (index < sorted.length) {
+    let end = sorted[index].end, last = index;
+    while (last + 1 < sorted.length && sorted[last + 1].start < end) {
+      last++;
+      end = Math.max(end, sorted[last].end);
+    }
+    const cluster = sorted.slice(index, last + 1), laneEnds = [];
+    for (const block of cluster) {
+      let lane = laneEnds.findIndex(edge => edge <= block.start);
+      if (lane < 0) { lane = laneEnds.length; laneEnds.push(0); }
+      laneEnds[lane] = block.end;
+      block.lane = lane;
+    }
+    for (const block of cluster) block.lanes = laneEnds.length;
+    index = last + 1;
+  }
+  return sorted;
+}
+
+// Compress a week into equal-height period rows: nearby start times from different
+// days share a row, long breaks (lunch, after school) are flagged via breaksBefore,
+// and a block spanning another period keeps that span so columns remain comparable.
+export function layoutTimetableRows(days) {
+  const points = [];
+  days.forEach((day, dayIndex) => day.blocks.forEach((block, blockIndex) => {
+    points.push({
+      dayIndex, blockIndex,
+      start: Math.round((block.start - day.date) / 60000),
+      end: Math.round((block.end - day.date) / 60000)
+    });
+  }));
+  const minutes = [...new Set(points.map(point => point.start))].sort((a, b) => a - b);
+  const rowStarts = [], rowLatest = [], rowOf = new Map();
+  for (const minute of minutes) {
+    const last = rowStarts.length - 1;
+    if (last >= 0 && minute - rowLatest[last] <= ROW_MATCH_MIN) {
+      rowLatest[last] = minute;
+    } else {
+      rowStarts.push(minute);
+      rowLatest.push(minute);
+    }
+    rowOf.set(minute, rowStarts.length - 1);
+  }
+  const rowEnds = rowStarts.slice();
+  const rows = days.map(day => day.blocks.map(() => null));
+  for (const point of points) {
+    const row = rowOf.get(point.start);
+    let span = 1;
+    while (row + span < rowStarts.length && rowLatest[row + span] < point.end) span++;
+    rows[point.dayIndex][point.blockIndex] = { row, span };
+    for (let index = row; index < row + span; index++) {
+      rowEnds[index] = Math.max(rowEnds[index], point.end);
+    }
+  }
+  const breaksBefore = rowStarts.map((start, index) =>
+    index > 0 && start - rowEnds[index - 1] >= BREAK_MIN);
+  return { rowStarts, rowEnds, breaksBefore, days: rows };
+}
+
 function schedule(root, ctx, alive) {
   let offset = 0, ticket = 0, timer;
+  let gap = loadChipGap();
+  root.style.setProperty('--ac-gap', gap + 'px');
   let listMode = root.clientWidth > 0 && root.clientWidth < 820;
+  let narrow = listMode, observer = null;
+  const onResize = () => {
+    if (!root.clientWidth) return;
+    const next = root.clientWidth < 820;
+    if (next === narrow) return;
+    narrow = next;
+    listMode = next;
+    reload(false);
+  };
   const reload = async force => {
     clearInterval(timer);
     const id = ++ticket, base = monday(offset);
@@ -310,7 +440,23 @@ function schedule(root, ctx, alive) {
     const include = el('input');
     include.type = 'checkbox';
     const includeLabel = el('label', 'check');
-    includeLabel.append(include, '含待交作业');
+    includeLabel.append(include, '导出时含待交作业');
+    const gapInput = el('input');
+    gapInput.type = 'range';
+    gapInput.min = '0'; gapInput.max = String(CHIP_GAP_MAX); gapInput.step = '1';
+    gapInput.value = String(gap);
+    gapInput.setAttribute('aria-label', '课程块间隙');
+    const gapOut = el('output', '', gap + 'px');
+    const gapLabel = el('label', 'ac-gap');
+    gapLabel.append(document.createTextNode('间隙'), gapInput, gapOut);
+    gapLabel.hidden = listMode;
+    gapInput.addEventListener('input', () => {
+      gap = Math.min(CHIP_GAP_MAX, Math.max(0, Math.round(Number(gapInput.value) || 0)));
+      root.style.setProperty('--ac-gap', gap + 'px');
+      gapOut.textContent = gap + 'px';
+      gapInput.setAttribute('aria-valuetext', gap + ' px');
+      saveChipGap(gap);
+    });
     const download = action('导出课表 .ics', () => {
       const events = include.checked ? [...entries, ...tasks.map(t => ({
         id: 'task-' + t.id, start: t.start, end: t.start + 60000, name: '截止 · ' + t.name
@@ -325,7 +471,7 @@ function schedule(root, ctx, alive) {
     download.disabled = true;
     const body = group('ac-stack');
     root.replaceChildren(bar(row(title, row(prev, action('本周', () => move(0)), next)),
-      row(mode, action('刷新', () => reload(true)), includeLabel, download)), body);
+      row(mode, action('刷新', () => reload(true)), gapLabel, includeLabel, download)), body);
     message(body, '正在读取本周课程…');
     let entries;
     try {
@@ -349,16 +495,26 @@ function schedule(root, ctx, alive) {
         ...all.filter(e => e.allDay), ...tasks.filter(t => midnight(t.start) === date)
       ] };
     });
+    const today = midnight(Date.now());
     const focus = group('ac-focus'), details = panel(), board = group('ac-board');
     details.hidden = true;
     const timed = entries.filter(e => !e.allDay);
     const chips = new Map();
     const close = action('收起', () => { details.hidden = true; });
+    const partsOf = e => e.parts ?? [e];
+    const placesOf = e => [...new Set(partsOf(e).map(p => p.place).filter(Boolean))];
+    const teachersOf = e => [...new Set(partsOf(e).map(p => p.teacher).filter(Boolean))];
+    const adjustmentsOf = e => [...new Set(partsOf(e).map(p => p.adjustment).filter(Boolean))];
+    const remarksOf = e => [...new Set(partsOf(e).map(p => p.remark).filter(Boolean))];
     function show(e) {
-      const info = [e.allDay ? '全天' : clock(e.start) + ' – ' + clock(e.end), e.place, e.teacher].filter(Boolean).join('  ·  ');
-      details.replaceChildren(bar(heading(e.name), close), note(short(e.start) + '  ·  ' + info));
-      if (e.adjustment) details.append(el('p', 'ac-warn', '调课标记 ' + e.adjustment + '，具体安排请以校宝为准。'));
-      if (e.remark) details.append(el('p', 'ac-remark', e.remark));
+      const parts = partsOf(e);
+      const info = [e.allDay ? '全天' : clock(e.start) + ' – ' + clock(e.end),
+        placesOf(e).join(' / '), teachersOf(e).join(' / ')].filter(Boolean).join('  ·  ');
+      details.replaceChildren(bar(heading(e.name), close),
+        note(short(e.start) + '  ·  ' + info + (parts.length > 1 ? '  ·  连堂 ' + parts.length + ' 节' : '')));
+      if (parts.length > 1) details.append(note('连堂：' + parts.map(p => clock(p.start) + '–' + clock(p.end)).join('、')));
+      for (const mark of adjustmentsOf(e)) details.append(el('p', 'ac-warn', '调课标记 ' + mark + '，具体安排请以校宝为准。'));
+      for (const remark of remarksOf(e)) details.append(el('p', 'ac-remark', remark));
       details.hidden = false;
       details.scrollIntoView({ block: 'nearest' });
     }
@@ -369,48 +525,107 @@ function schedule(root, ctx, alive) {
         return b;
       }
       const b = action('', () => show(e), 'ac-chip ac-tone-' + (hash(e.name) % 5));
+      const places = placesOf(e).join(' / '), teachers = teachersOf(e).join(' / ');
+      b.setAttribute('aria-label', [
+        e.allDay ? '全天' : clock(e.start) + ' – ' + clock(e.end), e.name, places, teachers,
+        ...adjustmentsOf(e).map(mark => '调课标记 ' + mark)
+      ].filter(Boolean).join('，'));
       b.append(el('small', '', e.allDay ? '全天' : clock(e.start) + ' – ' + clock(e.end)), el('b', '', e.name));
-      if (e.place) b.append(el('span', '', e.place));
-      if (e.teacher) b.append(el('span', '', e.teacher));
-      if (e.adjustment) b.append(el('em', '', '调课标记 ' + e.adjustment));
+      if (places) b.append(el('span', '', places));
+      if (teachers) b.append(el('span', '', teachers));
+      const marks = adjustmentsOf(e);
+      if (marks.length) b.append(el('em', '', '调课标记 ' + marks.join('、')));
       if (!e.allDay) chips.set(b, e);
       return b;
     }
-    const today = midnight(Date.now());
     const header = d => group('ac-day' + (d.date === today ? ' ac-today' : ''), note(d.label), el('strong', '', short(d.date)));
-    let marker, slots = [];
+    let marker, axis = null;
     body.replaceChildren(focus, details);
     focus.hidden = offset !== 0;
     if (!entries.length) body.append(note('校宝没有返回这一周的课程。'));
     if (listMode) {
       for (const d of days) {
-        const events = [...d.extras, ...d.courses].sort((a, b) => a.start - b.start);
+        const events = [...d.extras, ...mergeDaySchedule(d.courses, d.date)].sort((a, b) => a.start - b.start);
         const card = group('ac-agenda', header(d), group('ac-agenda-events', ...events.map(chip)));
         if (!events.length) card.lastChild.append(note('暂无安排'));
         body.append(card);
       }
     } else {
-      board.append(group('ac-day', note('东八区')), ...days.map(header));
-      if (days.some(d => d.extras.length)) {
-        board.append(group('ac-slot', note('全天'), note('待交')));
-        for (const d of days) board.append(group('ac-cell ac-extras', ...d.extras.map(chip)));
-      }
-      const minute = (e, d) => Math.max(0, Math.floor((e.start - d.date) / 60000));
-      slots = [...new Set(days.flatMap(d => d.courses.map(e => minute(e, d))))].sort((a, b) => a - b)
-        .map(m => ({ minute: m, node: group('ac-slot', note(clock(base + m * 60000))) }));
-      for (const slot of slots) {
-        board.append(slot.node);
-        for (const d of days) {
-          const events = d.courses.filter(e => minute(e, d) === slot.minute);
-          board.append(group('ac-cell' + (d.date === today ? ' ac-current-col' : ''), ...events.map(chip)));
+      // Trim empty leading/trailing day columns so a normal school week does not waste two empty columns.
+      const present = d => d.courses.length > 0 || d.extras.length > 0;
+      const first = days.findIndex(present), last = days.findLastIndex(present);
+      const shown = first < 0 ? [] : days.slice(first, last + 1);
+      if (shown.length) {
+        const mergedDays = shown.map(d => ({ ...d, blocks: mergeDaySchedule(d.courses, d.date) }));
+        const geometry = layoutTimetableRows(mergedDays);
+        const scale = interfaceFontScale();
+        const blockH = Math.round(BLOCK_H * scale);
+        const rowGap = Math.round(ROW_GAP * scale);
+        const rows = geometry.rowStarts.length, pad = 10;
+        const rowTops = [], rowGaps = [];
+        let cursor = pad;
+        for (let index = 0; index < rows; index++) {
+          const extra = index > 0 && geometry.breaksBefore[index] ? rowGap : 0;
+          rowGaps[index] = extra;
+          cursor += extra;
+          rowTops[index] = cursor;
+          cursor += blockH;
         }
+        const baseHeight = rows ? cursor + pad : 0;
+        const height = rows ? `calc(${baseHeight}px + ${rows - 1} * var(--ac-gap))` : '0px';
+        const columns = '60px repeat(' + shown.length + ', minmax(104px, 1fr))';
+        board.style.gridTemplateColumns = columns;
+        board.style.maxWidth = (60 + shown.length * 260) + 'px';
+        board.style.marginInline = 'auto';
+        board.append(group('ac-day', note('东八区')), ...shown.map(header));
+        if (shown.some(d => d.extras.length)) {
+          board.append(group('ac-slot', note('全天'), note('待交')),
+            ...shown.map(d => group('ac-cell ac-extras', ...d.extras.map(chip))));
+        }
+        if (rows) {
+          const grid = group('ac-timegrid'), times = group('ac-times'), layer = group('ac-days');
+          grid.style.gridTemplateColumns = columns;
+          times.style.height = layer.style.height = height;
+          layer.style.gridTemplateColumns = 'repeat(' + shown.length + ', minmax(0, 1fr))';
+          geometry.rowStarts.forEach((minute, index) => {
+            const label = el('span', '', clock(base + minute * 60000));
+            label.style.top = `calc(${rowTops[index] + 2}px + ${index} * var(--ac-gap))`;
+            times.append(label);
+          });
+          for (let index = 1; index < rows; index++) {
+            const line = el('i', 'ac-hourline');
+            line.style.top = `calc(${rowTops[index]}px + ${index} * var(--ac-gap))`;
+            layer.append(line);
+          }
+          mergedDays.forEach((d, dayIndex) => {
+            const column = group('ac-daycol' + (d.date === today ? ' ac-current-col' : ''));
+            const spots = new Map(d.blocks.map((block, index) => [block, geometry.days[dayIndex][index]]));
+            for (const e of layoutLanes(d.blocks)) {
+              const spot = spots.get(e);
+              const b = chip(e);
+              if (spot.span > 1) b.classList.add('ac-multi');
+              const spanGap = rowGaps.slice(spot.row + 1, spot.row + spot.span)
+                .reduce((sum, gap) => sum + gap, 0);
+              b.style.top = `calc(${rowTops[spot.row]}px + ${spot.row} * var(--ac-gap))`;
+              b.style.height = `calc(${spot.span * blockH + spanGap}px + ${spot.span - 1} * var(--ac-gap))`;
+              const share = 100 / e.lanes;
+              b.style.left = e.lanes > 1
+                ? `calc(${e.lane * share}% + var(--ac-gap) * 0.5)`
+                : 'calc(var(--ac-gap) * 0.5)';
+              b.style.width = e.lanes > 1 ? `calc(${share}% - var(--ac-gap))` : 'calc(100% - var(--ac-gap))';
+              column.append(b);
+            }
+            layer.append(column);
+          });
+          marker = group('ac-now', el('span'));
+          marker.hidden = true;
+          layer.append(marker);
+          grid.append(times, layer);
+          board.append(grid);
+          axis = { shown, pad, rowH: blockH, rowTops, rowStarts: geometry.rowStarts, rowEnds: geometry.rowEnds };
+        }
+        body.append(group('ac-scroll', board));
       }
-      if (offset === 0 && slots.length) {
-        marker = group('ac-now', el('span'));
-        marker.hidden = true;
-        board.append(marker);
-      }
-      if (entries.length || tasks.length) body.append(group('ac-scroll', board));
     }
     body.append(note('点击课程查看备注。橙色为未交作业，可直接打开。导出的日历包含所选周的课程、活动及其地点、教师信息。'));
     if (offset !== 0) return;
@@ -432,28 +647,41 @@ function schedule(root, ctx, alive) {
         : (minutes >= 60 ? Math.floor(minutes / 60) + ' 小时 ' : '') + (minutes % 60) + ' 分钟';
       remaining.textContent = course ? '距' + (active ? '下' : '上') + '课 ' + duration : '';
       for (const [b, e] of chips) b.classList.toggle('ac-current', now >= e.start && now < e.end);
-      if (marker) {
-        // The grid uses start-time rows of variable heights. Interpolate between actual row tops.
+      if (marker && axis) {
+        // Rows have equal height and may be separated by blank break bands; use rowTops.
         const m = (now - today) / 60000;
-        const i = slots.findLastIndex(slot => slot.minute <= m);
-        const lastEnd = Math.max(...timed.map(e => ((e.end - midnight(e.start)) / 60000)));
-        marker.hidden = i < 0 || m >= lastEnd;
-        for (const slot of slots) slot.node.classList.remove('ac-overlap');
-        if (marker.hidden) return;
-        const top = slots[i].node.offsetTop;
-        const nextTop = slots[i + 1]?.node.offsetTop ?? board.offsetHeight;
-        const end = slots[i + 1]?.minute ?? lastEnd;
-        const y = top + (nextTop - top) * (m - slots[i].minute) / (end - slots[i].minute);
-        marker.style.top = y + 'px';
-        marker.firstChild.textContent = clock(now);
-        if (Math.abs(y - top - 22) < 20) slots[i].node.classList.add('ac-overlap');
+        let row = -1;
+        for (let index = 0; index < axis.rowStarts.length; index++) {
+          if (axis.rowStarts[index] > m) break;
+          row = index;
+        }
+        const visible = row >= 0 && m < axis.rowEnds[row] && axis.shown.some(d => d.date === today);
+        marker.hidden = !visible;
+        if (visible) {
+          const from = axis.rowStarts[row];
+          const next = row + 1 < axis.rowStarts.length ? axis.rowStarts[row + 1] : axis.rowEnds[row];
+          const to = Math.max(from + 1, Math.min(axis.rowEnds[row], next));
+          const fraction = Math.min(1, Math.max(0, (m - from) / (to - from)));
+          marker.style.top = `calc(${axis.rowTops[row] + fraction * axis.rowH}px + ${row} * var(--ac-gap))`;
+          marker.firstChild.textContent = clock(now);
+        }
       }
     }
     update();
     timer = setInterval(update, 15000);
   };
+  if (typeof ResizeObserver === 'function') {
+    observer = new ResizeObserver(onResize);
+    observer.observe(root);
+  }
+  window.addEventListener('resize', onResize);
   reload(false);
-  return () => { ticket++; clearInterval(timer); };
+  return () => {
+    ticket++;
+    clearInterval(timer);
+    observer?.disconnect();
+    window.removeEventListener('resize', onResize);
+  };
 }
 
 function sparkline(points, name) {

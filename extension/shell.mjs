@@ -1,9 +1,9 @@
 import {
-  MODULES, SKINS, normalizePrefs, loadPrefs, savePrefs, defaultPrefs, orderedModules,
+  MODULES, SKINS, FONT_PRESETS, FONT_SIZE_MIN, FONT_SIZE_MAX, FONT_SIZE_DEFAULT, BUILTIN_WALLPAPERS, normalizePrefs, normalizeFont, fontFamily, loadPrefs, savePrefs, defaultPrefs, orderedModules,
   visibleModules, toggleModule, moveModule
 } from './features.mjs';
 
-import { $,el,btn,icon,schoolURL,link,toast,weekStart,time,read,save,download,option,titleRow,check } from './ui.mjs';
+import { $,el,btn,icon,schoolURL,link,toast,weekStart,time,read,save,download,option,check } from './ui.mjs';
 import { SITE } from './school.mjs';
 import { mountHome,layout,widgets } from './dashboard.mjs';
 import { loadSchedule,loadScores,mountAcademic,clearAcademic } from './academic.mjs';
@@ -22,6 +22,7 @@ let prefs = loadPrefs();
 let activeView = 'home';
 
 let backgroundUrl = '';
+let backgroundRequest = 0;
 let tones;
 
 function openAppearanceDb() {
@@ -73,16 +74,34 @@ function applyScrim() {
   tones?.refresh();
 }
 
+function applyRadius() {
+  document.body.style.setProperty('--ui-radius', (Number.isFinite(prefs.radius) ? prefs.radius : 21) + 'px');
+}
+
+function applyFont() {
+  const stack = fontFamily(prefs.font);
+  if (stack) document.body.style.setProperty('--ui-font', stack + ', var(--ui-font-default)');
+  else document.body.style.removeProperty('--ui-font');
+}
+
+function applyFontSize() {
+  const size = Number.isFinite(prefs.fontSize) ? prefs.fontSize : FONT_SIZE_DEFAULT;
+  document.documentElement.style.setProperty('--ui-font-scale', String(size / FONT_SIZE_DEFAULT));
+}
+
 function applySkin() {
   if (document.body?.dataset) {
     if (prefs.skin === 'system') delete document.body.dataset.skin;
     else document.body.dataset.skin = prefs.skin;
   }
+  applyRadius();
+  applyFont();
+  applyFontSize();
   applyScrim();
 }
 
 function setBackgroundUrl(url) {
-  if (backgroundUrl && backgroundUrl !== url && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(backgroundUrl);
+  if (backgroundUrl && backgroundUrl !== url && backgroundUrl.startsWith('blob:') && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(backgroundUrl);
   backgroundUrl = url || '';
   const body = document.body;
   if (!body) return;
@@ -98,24 +117,128 @@ function setBackgroundUrl(url) {
 }
 
 async function loadSavedBackground() {
+  const request = ++backgroundRequest;
+  const builtin = BUILTIN_WALLPAPERS.find(item => item.id === prefs.background.builtin);
+  if (builtin) {
+    const url = globalThis.chrome?.runtime?.getURL?.(builtin.file) || builtin.file;
+    setBackgroundUrl(url);
+    return;
+  }
   try {
     const blob = await readBackgroundBlob();
-    setBackgroundUrl(blob ? URL.createObjectURL(blob) : '');
-  } catch { setBackgroundUrl(''); }
+    if (request === backgroundRequest) setBackgroundUrl(blob ? URL.createObjectURL(blob) : '');
+  } catch {
+    if (request === backgroundRequest) setBackgroundUrl('');
+  }
 }
 
 const home={id:'home',name:'今天'}, settings={id:'settings',name:'设置'};
 const cardsKey='assosar-a-cards';
 let cards=layout(read(cardsKey,{}));
 function customize(root, ctx, repaint){
-  const styling=el('section','a-block'),opt=el('div','a-flex');
-  styling.append(titleRow('外观'),opt);
+  const foldKey='assosar-settings-fold',savedFolds=read(foldKey,{});
+  function settingsFold(id,title,desc,children){
+    const block=el('details','a-block settings-fold');
+    block.dataset.fold=id;
+    block.open=!savedFolds||typeof savedFolds[id]!=='boolean'?true:savedFolds[id];
+    const summary=el('summary','settings-summary'),text=el('span','settings-summary-text');
+    text.append(el('strong','',title));if(desc)text.append(el('small','',desc));
+    const chevron=el('span','settings-chevron');chevron.append(icon('right',16));
+    summary.append(text,chevron);
+    const body=el('div','settings-body');body.append(...children);
+    block.append(summary,body);
+    block.addEventListener('toggle',()=>{savedFolds[id]=block.open;save(foldKey,savedFolds)});
+    return block;
+  }
+  const opt=el('div','a-flex');
   for(const skin of SKINS){
     const b=btn(skin.name,()=>{prefs.skin=skin.id;savePrefs(prefs);applySkin();opt.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))},'chip');
     b.setAttribute('aria-pressed',String(prefs.skin===skin.id));opt.append(b);
   }
+  const radiusBox=el('div','range-options radius-options');
+  const radiusLabel=el('label','','圆角');
+  const radiusRange=el('input');radiusRange.type='range';radiusRange.min=0;radiusRange.max=40;radiusRange.step=1;
+  radiusRange.value=String(Number.isFinite(prefs.radius)?prefs.radius:21);radiusRange.setAttribute('aria-label','圆角');
+  const radiusValue=el('output');
+  const preview=el('div','radius-preview'),previewClip=el('div','radius-preview-clip'),previewCard=el('div','radius-preview-card');
+  const previewValue=el('span');
+  previewCard.append(el('strong','','圆角预览'),previewValue);
+  previewClip.append(previewCard);preview.append(previewClip);
+  preview.setAttribute('aria-hidden','true');
+  let previewTimer=0;
+  function paintRadius(){
+    radiusValue.textContent=radiusRange.value+' px';
+    radiusRange.setAttribute('aria-valuetext',radiusValue.textContent);
+    radiusRange.style.setProperty('--filled',(Number(radiusRange.value)/Number(radiusRange.max)*100)+'%');
+    previewValue.textContent=radiusValue.textContent;
+  }
+  function showPreview(){
+    preview.classList.add('is-open');preview.setAttribute('aria-hidden','false');
+    clearTimeout(previewTimer);
+    previewTimer=setTimeout(()=>{preview.classList.remove('is-open');preview.setAttribute('aria-hidden','true')},3000);
+  }
+  radiusRange.oninput=()=>{
+    prefs.radius=Number(radiusRange.value);
+    paintRadius();applyRadius();savePrefs(prefs);showPreview();
+  };
+  paintRadius();radiusLabel.append(radiusRange,radiusValue);radiusBox.append(radiusLabel);
+  const fontBox=el('div','font-options');
+  const fontPresets=el('div','a-flex font-presets');
+  const fontList=el('datalist');fontList.id='font-presets';
+  for(const name of ['微软雅黑','苹方','宋体','等线','楷体','仿宋','幼圆','霞鹜文楷','Noto Sans SC','Noto Serif SC','Microsoft YaHei','PingFang SC','Cascadia Code','Consolas','sans-serif','serif','monospace']){
+    const item=el('option');item.value=name;fontList.append(item);
+  }
+  const fontInput=el('input','font-input');fontInput.type='text';fontInput.maxLength=120;fontInput.autocomplete='off';
+  fontInput.placeholder='自定义字体：输入已安装的字体名称';fontInput.value=FONT_PRESETS.some(preset=>normalizeFont(preset.value)===normalizeFont(prefs.font))?'':(prefs.font||'');
+  fontInput.spellcheck=false;fontInput.setAttribute('aria-label','自定义字体');fontInput.setAttribute('list','font-presets');
+  const fontChips=FONT_PRESETS.map(preset=>{
+    const b=btn(preset.name,()=>{
+      fontInput.value='';prefs.font=normalizeFont(preset.value);applyFont();savePrefs(prefs);paintFont();
+    },'chip');
+    b.title=preset.value||'使用系统默认字体';
+    fontPresets.append(b);
+    return {b,preset};
+  });
+  function paintFont(){
+    const active=normalizeFont(prefs.font);
+    fontChips.forEach(({b,preset})=>b.setAttribute('aria-pressed',String(normalizeFont(preset.value)===active)));
+  }
+  fontInput.oninput=()=>{
+    prefs.font=normalizeFont(fontInput.value);applyFont();savePrefs(prefs);paintFont();
+  };
+  fontInput.onchange=()=>{fontInput.value=prefs.font||''};
+  const fontRow=el('div','font-row');fontRow.append(fontInput);
+  paintFont();
+  const sizeBox=el('div','range-options font-size-options');
+  const sizeLabel=el('label','','字号'),sizeRange=el('input'),sizeValue=el('output');
+  sizeRange.type='range';sizeRange.min=String(FONT_SIZE_MIN);sizeRange.max=String(FONT_SIZE_MAX);sizeRange.step=1;
+  sizeRange.value=String(Number.isFinite(prefs.fontSize)?prefs.fontSize:FONT_SIZE_DEFAULT);
+  sizeRange.setAttribute('aria-label','字号');
+  function paintFontSize(){
+    sizeValue.textContent=prefs.fontSize+'px';
+    sizeRange.setAttribute('aria-valuetext',prefs.fontSize+' 像素');
+    sizeRange.style.setProperty('--filled',((prefs.fontSize-FONT_SIZE_MIN)*100/(FONT_SIZE_MAX-FONT_SIZE_MIN))+'%');
+  }
+  sizeRange.oninput=()=>{
+    prefs.fontSize=Math.min(FONT_SIZE_MAX,Math.max(FONT_SIZE_MIN,Math.round(Number(sizeRange.value))));
+    applyFontSize();savePrefs(prefs);paintFontSize();
+  };
+  paintFontSize();sizeLabel.append(sizeRange,sizeValue);sizeBox.append(sizeLabel);
+  fontBox.append(fontPresets,fontRow,el('p','muted','点击上面预设即时预览；也可填写本机已安装的字体名称，多个候选字体用英文逗号分隔，留空使用系统默认字体。'),fontList,sizeBox);
   const file=el('input');file.type='file';file.accept='image/png,image/jpeg,image/webp';file.hidden=true;
-  const bg=el('div','a-flex'),sliders=el('div','glass-options');
+  const bg=el('div','a-flex bg-actions'),bgBox=el('div','background-options'),bgPresets=el('div','bg-presets'),sliders=el('div','range-options glass-options');
+  const bgCards=BUILTIN_WALLPAPERS.map(item=>{
+    const b=btn('',()=>{
+      prefs.background.builtin=item.id;savePrefs(prefs);paintBackground();void loadSavedBackground();
+    },'bg-preset');
+    const img=el('img');img.src=item.thumb;img.alt='';img.width=240;img.height=138;img.loading='lazy';
+    const copy=el('span','bg-preset-copy');copy.append(el('strong','',item.name),el('span','',item.note));
+    b.append(img,copy);b.title='使用内置壁纸：'+item.name;bgPresets.append(b);
+    return {b,item};
+  });
+  function paintBackground(){
+    bgCards.forEach(({b,item})=>b.setAttribute('aria-pressed',String(prefs.background.builtin===item.id)));
+  }
   function slider(key,name,max) {
     const label=el('label','',name),range=el('input'),value=el('output');
     range.type='range';range.min=0;range.max=max;range.step=5;
@@ -130,48 +253,78 @@ function customize(root, ctx, repaint){
   }
   slider('scrim','背景遮罩',90);
   slider('glass','卡片不透明度',100);
+  const clockBox=el('div','clock-options'),clockRow=el('div','clock-row');
+  const clockToggle=check('在「下一节课」卡片右侧显示当前时间',prefs.clock.show,v=>{
+    prefs.clock.show=v;clockFormat.disabled=!v;savePrefs(prefs);
+  });
+  const clockFormatLabel=el('label','','时间格式');
+  const clockFormat=el('select');
+  clockFormat.append(option('时:分','hm'),option('时:分:秒','hms'));
+  clockFormat.value=prefs.clock.format==='hms'?'hms':'hm';
+  clockFormat.setAttribute('aria-label','时间格式');clockFormat.disabled=!prefs.clock.show;
+  clockFormat.onchange=()=>{prefs.clock.format=clockFormat.value==='hms'?'hms':'hm';savePrefs(prefs)};
+  clockFormatLabel.append(clockFormat);
+  clockRow.append(clockToggle,clockFormatLabel);
+  clockBox.append(clockRow);
   file.onchange=async()=>{
     const img=file.files[0];if(!img)return;
     if(!/^image\/(jpeg|png|webp)$/.test(img.type)||img.size>MAX_BG_BYTES)return toast('请用不超过 8 MB 的 JPG、PNG 或 WebP。');
-    try{await writeBackgroundBlob(img);setBackgroundUrl(URL.createObjectURL(img));toast('背景已保存在本机。')}catch{toast('无法保存背景。')}
+    try{
+      backgroundRequest++;
+      prefs.background.builtin='';savePrefs(prefs);paintBackground();
+      await writeBackgroundBlob(img);
+      setBackgroundUrl(URL.createObjectURL(img));
+      toast('背景已保存在本机。');
+    }catch{toast('无法保存背景。')}
   };
-  bg.append(file,btn('选择本地背景',()=>file.click()),btn('移除',async()=>{try{await deleteBackgroundBlob();setBackgroundUrl('');file.value=''}catch{toast('无法移除背景')}}));
-  styling.append(bg,sliders);root.append(styling);
-  function sortable(name,rows,onMove,onToggle){
-    const block=el('section','a-block');block.append(titleRow(name));
+  bg.append(file,btn('选择本地背景',()=>file.click()),btn('移除',async()=>{
+    backgroundRequest++;
+    try{await deleteBackgroundBlob()}catch{toast('无法清除本机背景缓存')}
+    prefs.background.builtin='';savePrefs(prefs);file.value='';setBackgroundUrl('');paintBackground();
+  }));
+  bgBox.append(bgPresets,bg,el('p','muted','内置壁纸随扩展打包，无需联网；本地背景仅保存在本机浏览器，不上传、不打包。'),sliders);
+  paintBackground();
+  const appearanceFold=settingsFold('appearance','外观','皮肤与圆角',[opt,radiusBox,preview]);
+  const fontFold=settingsFold('font','字体','字体预设、自定义字体与字号',[fontBox]);
+  const bgFold=settingsFold('background','背景','壁纸、遮罩与卡片不透明度',[bgBox]);
+  const clockFold=settingsFold('clock','时间显示','「下一节课」卡片上的当前时间',[clockBox]);
+  function sortable(foldId,name,desc,rows,onMove,onToggle){
+    const list=el('div','sort-list');
     rows.forEach(({id,label,on},i)=>{
       const row=el('div','sort-row');
       const up=btn('',()=>onMove(id,-1)),down=btn('',()=>onMove(id,1));
       up.append(icon('right',15));down.append(icon('right',15));
       up.disabled=!i;down.disabled=i===rows.length-1;
       up.setAttribute('aria-label','上移'+label);down.setAttribute('aria-label','下移'+label);
-      row.append(check(label,on,v=>onToggle(id,v)),up,down);block.append(row);
-    });root.append(block);
+      row.append(check(label,on,v=>onToggle(id,v)),up,down);list.append(row);
+    });
+    return settingsFold(foldId,name,desc,[list]);
   }
   function commit(){savePrefs(prefs);save(cardsKey,cards);repaint()}
-  sortable('首页组件',cards.order.map(id=>({id,label:widgets[id],on:!cards.off.includes(id)})),(id,d)=>{
+  const homeFold=sortable('home','首页组件','首页显示哪些组件与顺序',cards.order.map(id=>({id,label:widgets[id],on:!cards.off.includes(id)})),(id,d)=>{
     const i=cards.order.indexOf(id);cards.order.splice(i,1);cards.order.splice(i+d,0,id);commit();
   },(id,on)=>{if(!on&&cards.off.length===cards.order.length-1)toast('请保留一个组件。');
     else cards.off=on?cards.off.filter(v=>v!==id):[...cards.off,id];commit()});
-  sortable('侧边栏',orderedModules(prefs).map(m=>({id:m.id,label:m.name,on:prefs.enabled[m.id]})),(id,d)=>{
+  const sideFold=sortable('sidebar','侧边栏','侧边栏模块的显示与顺序',orderedModules(prefs).map(m=>({id:m.id,label:m.name,on:prefs.enabled[m.id]})),(id,d)=>{
     prefs=moveModule(prefs,id,d);commit();
   },(id,on)=>{prefs=toggleModule(prefs,id,on);if(prefs.enabled[id]!==on)toast('请保留一个可用模块。');commit()});
-  const notify=el('section','a-block');root.append(notify);
-  if(ctx.account)mountReminderOptions(notify,ctx);
-  else notify.append(el('p','muted','登录校宝并同步后可设置提醒。'));
-  const data=el('section','a-block'),tools=el('div','a-flex');
+  const reminderBody=el('div');
+  const notifyFold=settingsFold('reminders','作业提醒','在本机通知里提醒待交作业',[reminderBody]);
+  if(ctx.account)mountReminderOptions(reminderBody,ctx);
+  else reminderBody.append(el('p','muted','登录校宝并同步后可设置提醒。'));
+  const tools=el('div','a-flex');
   const input=el('input');input.type='file';input.accept='.json';input.hidden=true;
   input.onchange=async()=>{
     try{
       const file=input.files[0];if(!file||file.size>65536)throw Error();
       const v=JSON.parse(await file.text());if(v.version!=='assosar-a-1'||!Array.isArray(v.prefs?.order)||!Array.isArray(v.cards?.order))throw Error();
-      prefs=normalizePrefs(v.prefs);cards=layout(v.cards);applySkin();commit();toast('布局已导入。')
+      prefs=normalizePrefs(v.prefs);cards=layout(v.cards);applySkin();commit();void loadSavedBackground();toast('布局已导入。')
     }catch{toast('请选择由 Assosar A 导出的布局文件。')}
   };
   tools.append(input,btn('导出布局',()=>download('Assosar-A.json',new Blob([JSON.stringify({version:'assosar-a-1',prefs,cards})],{type:'application/json'}))),
-    btn('导入布局',()=>input.click()),btn('恢复默认布局',()=>{prefs=defaultPrefs();cards=layout();applySkin();commit()}));
-  data.append(titleRow('个性化设置'),tools,el('p','muted','仅包含外观、组件与导航布局。背景图片和学习数据留在本机。'));
-  root.append(data,el('p','muted','Assosar A  ·  0.8.3  ·  基于 RaincatSky 的 Assosar 独立改编，非校方产品。'));
+    btn('导入布局',()=>input.click()),btn('恢复默认布局',()=>{prefs=defaultPrefs();cards=layout();applySkin();commit();void loadSavedBackground()}));
+  const dataFold=settingsFold('data','个性化设置','导出、导入或恢复默认布局',[tools,el('p','muted','仅包含外观、组件与导航布局。背景图片和学习数据留在本机。')]);
+  root.append(appearanceFold,fontFold,bgFold,clockFold,homeFold,sideFold,notifyFold,dataFold,el('p','muted','Assosar A  ·  0.8.3  ·  基于 RaincatSky 的 Assosar 独立改编，非校方产品。'));
 }
 
 export function mountShell(){
@@ -182,7 +335,7 @@ export function mountShell(){
   const all=[home,...MODULES,settings],lookup=id=>all.find(m=>m.id===id);
   let bridge,cleanup,owner,hiddenScores=read('assosar-a-privacy',false)===true;
   let loaded=new Map(),library=[],generation=0;
-  let selected=0,results=[];
+  let selected=0,results=[],enterDir=0;
   const nav=$('shell-nav'),content=$('content'),panel=$('shell-view-assignments'),dialog=$('spotlight');
   if(location.hash==='#panel')activeView='assignments';
   const phone=matchMedia('(max-width: 800px)');
@@ -228,7 +381,23 @@ export function mountShell(){
     const m=lookup(id);if(!m)return;
     if(activeView==='assistant'&&id==='assistant'){menu(false);return}
     if(m.status==='external'){window.open(schoolURL(m.externalUrl),'_blank','noopener,noreferrer');return}
+    // Direction follows the sidebar order: moving down slides the new view in
+    // from below, moving up from above, so the motion matches where the click was.
+    const order=[home,...visibleModules(prefs),settings].map(x=>x.id);
+    const from=order.indexOf(activeView),to=order.indexOf(id);
+    enterDir=from<0||to<0||from===to?0:Math.sign(to-from);
     menu(false);activeView=id;paint();$('canvas').scrollTop=0;$('page-heading').focus({preventScroll:true});
+  }
+  function playEnter(node,dir){
+    if(!node||!dir)return;
+    node.style.setProperty('--enter-y',dir>0?'16px':'-16px');
+    node.classList.remove('view-enter');
+    void node.offsetWidth;
+    node.classList.add('view-enter');
+    const title=$('page-heading');
+    title.classList.remove('heading-enter');
+    void title.offsetWidth;
+    title.classList.add('heading-enter');
   }
   function context(){
     const {account,cache}=bridge.state(),semester=cache?.semester,items=cache?.items||[],g=generation;
@@ -262,10 +431,12 @@ export function mountShell(){
   }
   function paint(){
     if(!bridge)return;
+    const dir=enterDir;enterDir=0;
     const {account,cache,lockBlocked,busy}=bridge.state();
     if(typeof cleanup==='function')cleanup();cleanup=null;
     renderNav();
     const section=el('div','view-'+activeView);content.replaceChildren(section);
+    playEnter(activeView==='assignments'?panel:section,dir);
     const title=lookup(activeView).name;
     $('page-heading').textContent=title;document.title=title+' · Assosar A';
     $('page-date').textContent=activeView==='home'?new Intl.DateTimeFormat('zh-CN',{month:'long',day:'numeric',weekday:'long',timeZone:'Asia/Shanghai'}).format(new Date()):'';
@@ -289,7 +460,7 @@ export function mountShell(){
       section.append(box);return;
     }
     $('sync-all').title='同步 · 上次作业同步 '+time(cache.updatedAt);
-    if(activeView==='home')cleanup=mountHome(section,ctx,cards,prefs.enabled);
+    if(activeView==='home')cleanup=mountHome(section,ctx,cards,prefs.enabled,prefs.clock);
     else if(activeView==='cloud')cleanup=mountLibrary(section,ctx);
     else if(activeView==='assistant')cleanup=mountAssistant(section,ctx);
     else cleanup=mountAcademic(section,activeView,ctx);
@@ -323,6 +494,11 @@ export function mountShell(){
     menu(false);$('query').value='';search();dialog.showModal();$('query').focus();
   }
   $('spot-close').onclick=()=>dialog.close();
+  dialog.addEventListener('click',e=>{
+    if(e.target!==dialog)return;
+    const r=dialog.getBoundingClientRect();
+    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();
+  });
   $('find').onclick=$('mobile-find').onclick=find;$('query').oninput=search;
   dialog.addEventListener('close',()=>{$('hits').replaceChildren();results=[];$('query').value=''});
   document.addEventListener('keydown',e=>{
