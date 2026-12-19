@@ -6,9 +6,15 @@
 
 ## 界面预览
 
-![Assosar A 首页，课程、作业和成绩均为合成示例](docs/assosar-a-home.png)
+![Assosar A 首页：下一节课卡片右侧显示当前时间，课程、作业和成绩均为合成示例](docs/updates/0.8.3-b2/home-clock.png)
 
-截图由 `tests/edition-browser.mjs` 在隔离的浏览器中生成。运行 `node scripts/preview-refraction.mjs` 后，用 Edge 或 Chrome 打开 `evidence/edition/refraction.html`，可以拖动背景对比开启和关闭折射时的效果。
+| 课表 | 设置 |
+| --- | --- |
+| ![课表周视图](docs/updates/0.8.3-b2/timetable.png) | ![设置：圆角预览与时钟选项](docs/updates/0.8.3-b2/settings-radius-clock.png) |
+
+![深色主题首页](docs/updates/0.8.3-b2/home-clock-dark.png)
+
+以上 0.8.3-b2 更新示意图使用合成示例数据在本机隔离预览中生成，不包含真实账号信息。早期界面预览由 `tests/edition-browser.mjs` 在隔离的浏览器中生成。运行 `node scripts/preview-refraction.mjs` 后，用 Edge 或 Chrome 打开 `evidence/edition/refraction.html`，可以拖动背景对比开启和关闭折射时的效果。
 
 ## 0.8.3-b2 更新
 
