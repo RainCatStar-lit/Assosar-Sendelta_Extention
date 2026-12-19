@@ -293,9 +293,64 @@ function errorText(error) {
   return error instanceof SchoolError ? error.message : '暂时无法读取，请重试或在校宝原页查看。';
 }
 
+const PX_PER_MIN = 1.2;
+
+// Join back-to-back sessions of the same course (same day, name, place, teacher) into one block.
+export function mergeDaySchedule(entries, dayStart) {
+  const dayEnd = dayStart + DAY;
+  const items = entries
+    .filter(e => !e.allDay && e.start < dayEnd && e.end > dayStart)
+    .map(e => ({ ...e, start: Math.max(e.start, dayStart), end: Math.min(e.end, dayEnd) }))
+    .sort((a, b) => a.start - b.start || a.end - b.end);
+  const merged = [];
+  for (const item of items) {
+    const last = merged.at(-1);
+    if (last && last.end === item.start && last.name === item.name &&
+        last.place === item.place && last.teacher === item.teacher) {
+      last.end = item.end;
+      last.parts.push(item);
+    } else {
+      merged.push({ ...item, parts: [item] });
+    }
+  }
+  return merged;
+}
+
+// Place overlapping blocks side by side: one lane per concurrent block in an overlap cluster.
+function layoutLanes(blocks) {
+  const sorted = [...blocks].sort((a, b) => a.start - b.start || a.end - b.end);
+  let index = 0;
+  while (index < sorted.length) {
+    let end = sorted[index].end, last = index;
+    while (last + 1 < sorted.length && sorted[last + 1].start < end) {
+      last++;
+      end = Math.max(end, sorted[last].end);
+    }
+    const cluster = sorted.slice(index, last + 1), laneEnds = [];
+    for (const block of cluster) {
+      let lane = laneEnds.findIndex(edge => edge <= block.start);
+      if (lane < 0) { lane = laneEnds.length; laneEnds.push(0); }
+      laneEnds[lane] = block.end;
+      block.lane = lane;
+    }
+    for (const block of cluster) block.lanes = laneEnds.length;
+    index = last + 1;
+  }
+  return sorted;
+}
+
 function schedule(root, ctx, alive) {
   let offset = 0, ticket = 0, timer;
   let listMode = root.clientWidth > 0 && root.clientWidth < 820;
+  let narrow = listMode, observer = null;
+  const onResize = () => {
+    if (!root.clientWidth) return;
+    const next = root.clientWidth < 820;
+    if (next === narrow) return;
+    narrow = next;
+    listMode = next;
+    reload(false);
+  };
   const reload = async force => {
     clearInterval(timer);
     const id = ++ticket, base = monday(offset);
@@ -310,7 +365,7 @@ function schedule(root, ctx, alive) {
     const include = el('input');
     include.type = 'checkbox';
     const includeLabel = el('label', 'check');
-    includeLabel.append(include, '含待交作业');
+    includeLabel.append(include, '导出时含待交作业');
     const download = action('导出课表 .ics', () => {
       const events = include.checked ? [...entries, ...tasks.map(t => ({
         id: 'task-' + t.id, start: t.start, end: t.start + 60000, name: '截止 · ' + t.name
@@ -349,16 +404,23 @@ function schedule(root, ctx, alive) {
         ...all.filter(e => e.allDay), ...tasks.filter(t => midnight(t.start) === date)
       ] };
     });
+    const today = midnight(Date.now());
     const focus = group('ac-focus'), details = panel(), board = group('ac-board');
     details.hidden = true;
     const timed = entries.filter(e => !e.allDay);
     const chips = new Map();
     const close = action('收起', () => { details.hidden = true; });
+    const partsOf = e => e.parts ?? [e];
+    const adjustmentsOf = e => [...new Set(partsOf(e).map(p => p.adjustment).filter(Boolean))];
+    const remarksOf = e => [...new Set(partsOf(e).map(p => p.remark).filter(Boolean))];
     function show(e) {
+      const parts = partsOf(e);
       const info = [e.allDay ? '全天' : clock(e.start) + ' – ' + clock(e.end), e.place, e.teacher].filter(Boolean).join('  ·  ');
-      details.replaceChildren(bar(heading(e.name), close), note(short(e.start) + '  ·  ' + info));
-      if (e.adjustment) details.append(el('p', 'ac-warn', '调课标记 ' + e.adjustment + '，具体安排请以校宝为准。'));
-      if (e.remark) details.append(el('p', 'ac-remark', e.remark));
+      details.replaceChildren(bar(heading(e.name), close),
+        note(short(e.start) + '  ·  ' + info + (parts.length > 1 ? '  ·  连堂 ' + parts.length + ' 节' : '')));
+      if (parts.length > 1) details.append(note('连堂：' + parts.map(p => clock(p.start) + '–' + clock(p.end)).join('、')));
+      for (const mark of adjustmentsOf(e)) details.append(el('p', 'ac-warn', '调课标记 ' + mark + '，具体安排请以校宝为准。'));
+      for (const remark of remarksOf(e)) details.append(el('p', 'ac-remark', remark));
       details.hidden = false;
       details.scrollIntoView({ block: 'nearest' });
     }
@@ -369,48 +431,97 @@ function schedule(root, ctx, alive) {
         return b;
       }
       const b = action('', () => show(e), 'ac-chip ac-tone-' + (hash(e.name) % 5));
+      b.setAttribute('aria-label', [
+        e.allDay ? '全天' : clock(e.start) + ' – ' + clock(e.end), e.name, e.place, e.teacher,
+        ...adjustmentsOf(e).map(mark => '调课标记 ' + mark)
+      ].filter(Boolean).join('，'));
       b.append(el('small', '', e.allDay ? '全天' : clock(e.start) + ' – ' + clock(e.end)), el('b', '', e.name));
       if (e.place) b.append(el('span', '', e.place));
       if (e.teacher) b.append(el('span', '', e.teacher));
-      if (e.adjustment) b.append(el('em', '', '调课标记 ' + e.adjustment));
+      const marks = adjustmentsOf(e);
+      if (marks.length) b.append(el('em', '', '调课标记 ' + marks.join('、')));
       if (!e.allDay) chips.set(b, e);
       return b;
     }
-    const today = midnight(Date.now());
     const header = d => group('ac-day' + (d.date === today ? ' ac-today' : ''), note(d.label), el('strong', '', short(d.date)));
-    let marker, slots = [];
+    let marker, axis = null;
     body.replaceChildren(focus, details);
     focus.hidden = offset !== 0;
     if (!entries.length) body.append(note('校宝没有返回这一周的课程。'));
     if (listMode) {
       for (const d of days) {
-        const events = [...d.extras, ...d.courses].sort((a, b) => a.start - b.start);
+        const events = [...d.extras, ...mergeDaySchedule(d.courses, d.date)].sort((a, b) => a.start - b.start);
         const card = group('ac-agenda', header(d), group('ac-agenda-events', ...events.map(chip)));
         if (!events.length) card.lastChild.append(note('暂无安排'));
         body.append(card);
       }
     } else {
-      board.append(group('ac-day', note('东八区')), ...days.map(header));
-      if (days.some(d => d.extras.length)) {
-        board.append(group('ac-slot', note('全天'), note('待交')));
-        for (const d of days) board.append(group('ac-cell ac-extras', ...d.extras.map(chip)));
-      }
-      const minute = (e, d) => Math.max(0, Math.floor((e.start - d.date) / 60000));
-      slots = [...new Set(days.flatMap(d => d.courses.map(e => minute(e, d))))].sort((a, b) => a - b)
-        .map(m => ({ minute: m, node: group('ac-slot', note(clock(base + m * 60000))) }));
-      for (const slot of slots) {
-        board.append(slot.node);
-        for (const d of days) {
-          const events = d.courses.filter(e => minute(e, d) === slot.minute);
-          board.append(group('ac-cell' + (d.date === today ? ' ac-current-col' : ''), ...events.map(chip)));
+      // Trim empty leading/trailing day columns so a normal school week does not waste two empty columns.
+      const present = d => d.courses.length > 0 || d.extras.length > 0;
+      const first = days.findIndex(present), last = days.findLastIndex(present);
+      const shown = first < 0 ? [] : days.slice(first, last + 1);
+      if (shown.length) {
+        const mergedDays = shown.map(d => ({ ...d, blocks: mergeDaySchedule(d.courses, d.date) }));
+        const spans = mergedDays.flatMap(d => d.blocks.map(e => [
+          Math.max(0, (e.start - d.date) / 60000), Math.min(1440, (e.end - d.date) / 60000)
+        ]));
+        let startMin = 0, endMin = 0, pad = 10, height = 0;
+        if (spans.length) {
+          startMin = Math.max(0, Math.floor(Math.min(...spans.map(s => s[0])) / 30) * 30);
+          endMin = Math.min(1440, Math.ceil(Math.max(...spans.map(s => s[1])) / 30) * 30);
+          if (endMin <= startMin) endMin = Math.min(1440, startMin + 30);
+          height = pad * 2 + (endMin - startMin) * PX_PER_MIN;
         }
+        const columns = '60px repeat(' + shown.length + ', minmax(104px, 1fr))';
+        board.style.gridTemplateColumns = columns;
+        board.style.maxWidth = (60 + shown.length * 260) + 'px';
+        board.style.marginInline = 'auto';
+        board.append(group('ac-day', note('东八区')), ...shown.map(header));
+        if (shown.some(d => d.extras.length)) {
+          board.append(group('ac-slot', note('全天'), note('待交')),
+            ...shown.map(d => group('ac-cell ac-extras', ...d.extras.map(chip))));
+        }
+        if (spans.length) {
+          const grid = group('ac-timegrid'), times = group('ac-times'), layer = group('ac-days');
+          grid.style.gridTemplateColumns = columns;
+          times.style.height = layer.style.height = height + 'px';
+          layer.style.gridTemplateColumns = 'repeat(' + shown.length + ', minmax(0, 1fr))';
+          for (let m = startMin; m < endMin; m += 30) {
+            const label = el('span', '', clock(base + m * 60000));
+            label.style.top = (pad + (m - startMin) * PX_PER_MIN) + 'px';
+            times.append(label);
+          }
+          for (let m = Math.ceil(startMin / 60) * 60; m < endMin; m += 60) {
+            const line = el('i', 'ac-hourline');
+            line.style.top = (pad + (m - startMin) * PX_PER_MIN) + 'px';
+            layer.append(line);
+          }
+          mergedDays.forEach(d => {
+            const column = group('ac-daycol' + (d.date === today ? ' ac-current-col' : ''));
+            for (const e of layoutLanes(d.blocks)) {
+              const b = chip(e);
+              const from = Math.max(0, (e.start - d.date) / 60000), to = Math.min(1440, (e.end - d.date) / 60000);
+              const box = Math.max(2, (to - from) * PX_PER_MIN - 2);
+              b.style.top = (pad + (from - startMin) * PX_PER_MIN + 1) + 'px';
+              b.style.height = box + 'px';
+              const share = 100 / e.lanes;
+              b.style.left = e.lanes > 1 ? `calc(${e.lane * share}% + 2px)` : '2px';
+              b.style.width = e.lanes > 1 ? `calc(${share}% - 4px)` : 'calc(100% - 4px)';
+              if (box < 64) b.classList.add('ac-compact');
+              if (box < 48) b.classList.add('ac-tiny');
+              column.append(b);
+            }
+            layer.append(column);
+          });
+          marker = group('ac-now', el('span'));
+          marker.hidden = true;
+          layer.append(marker);
+          grid.append(times, layer);
+          board.append(grid);
+          axis = { shown, startMin, endMin, pad };
+        }
+        body.append(group('ac-scroll', board));
       }
-      if (offset === 0 && slots.length) {
-        marker = group('ac-now', el('span'));
-        marker.hidden = true;
-        board.append(marker);
-      }
-      if (entries.length || tasks.length) body.append(group('ac-scroll', board));
     }
     body.append(note('点击课程查看备注。橙色为未交作业，可直接打开。导出的日历包含所选周的课程、活动及其地点、教师信息。'));
     if (offset !== 0) return;
@@ -432,28 +543,32 @@ function schedule(root, ctx, alive) {
         : (minutes >= 60 ? Math.floor(minutes / 60) + ' 小时 ' : '') + (minutes % 60) + ' 分钟';
       remaining.textContent = course ? '距' + (active ? '下' : '上') + '课 ' + duration : '';
       for (const [b, e] of chips) b.classList.toggle('ac-current', now >= e.start && now < e.end);
-      if (marker) {
-        // The grid uses start-time rows of variable heights. Interpolate between actual row tops.
+      if (marker && axis) {
+        // The day columns share one linear time axis; position the line by real elapsed minutes.
         const m = (now - today) / 60000;
-        const i = slots.findLastIndex(slot => slot.minute <= m);
-        const lastEnd = Math.max(...timed.map(e => ((e.end - midnight(e.start)) / 60000)));
-        marker.hidden = i < 0 || m >= lastEnd;
-        for (const slot of slots) slot.node.classList.remove('ac-overlap');
-        if (marker.hidden) return;
-        const top = slots[i].node.offsetTop;
-        const nextTop = slots[i + 1]?.node.offsetTop ?? board.offsetHeight;
-        const end = slots[i + 1]?.minute ?? lastEnd;
-        const y = top + (nextTop - top) * (m - slots[i].minute) / (end - slots[i].minute);
-        marker.style.top = y + 'px';
-        marker.firstChild.textContent = clock(now);
-        if (Math.abs(y - top - 22) < 20) slots[i].node.classList.add('ac-overlap');
+        const visible = axis.shown.some(d => d.date === today) && m >= axis.startMin && m < axis.endMin;
+        marker.hidden = !visible;
+        if (visible) {
+          marker.style.top = (axis.pad + (m - axis.startMin) * PX_PER_MIN) + 'px';
+          marker.firstChild.textContent = clock(now);
+        }
       }
     }
     update();
     timer = setInterval(update, 15000);
   };
+  if (typeof ResizeObserver === 'function') {
+    observer = new ResizeObserver(onResize);
+    observer.observe(root);
+  }
+  window.addEventListener('resize', onResize);
   reload(false);
-  return () => { ticket++; clearInterval(timer); };
+  return () => {
+    ticket++;
+    clearInterval(timer);
+    observer?.disconnect();
+    window.removeEventListener('resize', onResize);
+  };
 }
 
 function sparkline(points, name) {

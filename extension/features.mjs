@@ -1,5 +1,5 @@
 // Shell registry and local display preferences.
-// Only presentation is customisable: module visibility/order, skin and background.
+// Only presentation is customisable: module visibility/order, skin, corner radius and background.
 // No submission safety rule reads from this module.
 
 export const STORAGE_KEY = 'assosar-shell-prefs-v1';
@@ -29,6 +29,7 @@ export function defaultPrefs() {
     order: MODULES.map(module => module.id),
     enabled: Object.fromEntries(MODULES.map(module => [module.id, true])),
     skin: 'system',
+    radius: 21,
     background: { scrim: 0.55, glass: 0.30, label: '' }
   };
 }
@@ -51,9 +52,10 @@ export function normalizePrefs(value) {
   const enabled = {};
   for (const module of MODULES) enabled[module.id] = value.enabled?.[module.id] !== false;
   const skin = SKINS.some(item => item.id === value.skin) ? value.skin : 'system';
+  const radius = Number.isFinite(value.radius) ? clamp(value.radius, 0, 40) : base.radius;
   const scrim = Number.isFinite(value.background?.scrim) ? clamp(value.background.scrim, 0, 0.9) : base.background.scrim;
   const glass = Number.isFinite(value.background?.glass) ? clamp(value.background.glass, 0, 1) : base.background.glass;
-  return { order, enabled, skin, background: { scrim, glass, label: typeof value.background?.label === 'string' ? value.background.label.slice(0, 120) : '' } };
+  return { order, enabled, skin, radius, background: { scrim, glass, label: typeof value.background?.label === 'string' ? value.background.label.slice(0, 120) : '' } };
 }
 
 export function loadPrefs(storage = globalThis.localStorage) {

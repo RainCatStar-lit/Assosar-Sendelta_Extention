@@ -73,11 +73,16 @@ function applyScrim() {
   tones?.refresh();
 }
 
+function applyRadius() {
+  document.body.style.setProperty('--ui-radius', (Number.isFinite(prefs.radius) ? prefs.radius : 21) + 'px');
+}
+
 function applySkin() {
   if (document.body?.dataset) {
     if (prefs.skin === 'system') delete document.body.dataset.skin;
     else document.body.dataset.skin = prefs.skin;
   }
+  applyRadius();
   applyScrim();
 }
 
@@ -114,8 +119,35 @@ function customize(root, ctx, repaint){
     const b=btn(skin.name,()=>{prefs.skin=skin.id;savePrefs(prefs);applySkin();opt.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))},'chip');
     b.setAttribute('aria-pressed',String(prefs.skin===skin.id));opt.append(b);
   }
+  const radiusBox=el('div','range-options radius-options');
+  const radiusLabel=el('label','','圆角');
+  const radiusRange=el('input');radiusRange.type='range';radiusRange.min=0;radiusRange.max=40;radiusRange.step=1;
+  radiusRange.value=String(Number.isFinite(prefs.radius)?prefs.radius:21);radiusRange.setAttribute('aria-label','圆角');
+  const radiusValue=el('output');
+  const preview=el('div','radius-preview'),previewClip=el('div','radius-preview-clip'),previewCard=el('div','radius-preview-card');
+  const previewValue=el('span');
+  previewCard.append(el('strong','','圆角预览'),previewValue);
+  previewClip.append(previewCard);preview.append(previewClip);
+  preview.setAttribute('aria-hidden','true');
+  let previewTimer=0;
+  function paintRadius(){
+    radiusValue.textContent=radiusRange.value+' px';
+    radiusRange.setAttribute('aria-valuetext',radiusValue.textContent);
+    radiusRange.style.setProperty('--filled',(Number(radiusRange.value)/Number(radiusRange.max)*100)+'%');
+    previewValue.textContent=radiusValue.textContent;
+  }
+  function showPreview(){
+    preview.classList.add('is-open');preview.setAttribute('aria-hidden','false');
+    clearTimeout(previewTimer);
+    previewTimer=setTimeout(()=>{preview.classList.remove('is-open');preview.setAttribute('aria-hidden','true')},3000);
+  }
+  radiusRange.oninput=()=>{
+    prefs.radius=Number(radiusRange.value);
+    paintRadius();applyRadius();savePrefs(prefs);showPreview();
+  };
+  paintRadius();radiusLabel.append(radiusRange,radiusValue);radiusBox.append(radiusLabel);
   const file=el('input');file.type='file';file.accept='image/png,image/jpeg,image/webp';file.hidden=true;
-  const bg=el('div','a-flex'),sliders=el('div','glass-options');
+  const bg=el('div','a-flex'),sliders=el('div','range-options glass-options');
   function slider(key,name,max) {
     const label=el('label','',name),range=el('input'),value=el('output');
     range.type='range';range.min=0;range.max=max;range.step=5;
@@ -136,7 +168,7 @@ function customize(root, ctx, repaint){
     try{await writeBackgroundBlob(img);setBackgroundUrl(URL.createObjectURL(img));toast('背景已保存在本机。')}catch{toast('无法保存背景。')}
   };
   bg.append(file,btn('选择本地背景',()=>file.click()),btn('移除',async()=>{try{await deleteBackgroundBlob();setBackgroundUrl('');file.value=''}catch{toast('无法移除背景')}}));
-  styling.append(bg,sliders);root.append(styling);
+  styling.append(radiusBox,preview,bg,sliders);root.append(styling);
   function sortable(name,rows,onMove,onToggle){
     const block=el('section','a-block');block.append(titleRow(name));
     rows.forEach(({id,label,on},i)=>{

@@ -91,3 +91,18 @@ test('wallpaper mask and card opacity persist independently, including zero', ()
   assert.equal(normalizePrefs({background:{glass:-1}}).background.glass,0);
   assert.equal(normalizePrefs({background:{glass:1.5}}).background.glass,1);
 });
+
+test('custom corner radius defaults, clamps and persists with preferences', () => {
+  const store=memoryStorage();
+  assert.equal(defaultPrefs().radius,21);
+  assert.equal(normalizePrefs({radius:8}).radius,8);
+  assert.equal(normalizePrefs({radius:-2}).radius,0);
+  assert.equal(normalizePrefs({radius:99}).radius,40);
+  assert.equal(normalizePrefs({radius:'12'}).radius,21);
+  assert.equal(normalizePrefs({}).radius,21);
+  const prefs=defaultPrefs();prefs.radius=7;
+  savePrefs(prefs,store);
+  assert.equal(loadPrefs(store).radius,7);
+  savePrefs({radius:0},store);
+  assert.equal(loadPrefs(store).radius,0);
+});

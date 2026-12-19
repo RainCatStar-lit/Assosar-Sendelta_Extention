@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { monday, normalizeSchedule, loadSchedule, calendarText, loadScores, scoreHistory,
-  estimateGpa, clearAcademic, attendanceStats, attendanceSummary, attendancePage, requiredExamScore } from '../extension/academic.mjs';
+  estimateGpa, clearAcademic, attendanceStats, attendanceSummary, attendancePage, requiredExamScore,
+  mergeDaySchedule } from '../extension/academic.mjs';
 
 function fixture(t, answer) {
   const oldFetch = globalThis.fetch;
@@ -47,6 +48,30 @@ test('schedule reads the requested week in school time, orders and normalizes te
   assert.equal(data[2].end, monday(-1) - 1000);
   assert.throws(() => normalizeSchedule([{ beginTime: '2026-02-30', endTime: '2026-03-01' }]), /格式/);
   assert.throws(() => normalizeSchedule([{ beginTime: '2026-02-03', endTime: '2026-02-01' }]), /格式/);
+});
+
+test('back-to-back sessions of the same course merge into one block, clipped to the day', () => {
+  const dayStart = monday(0, Date.parse('2026-12-16T04:00:00Z'));
+  const entries = normalizeSchedule([
+    { id: 1, name: '物理', teacherList: ['王'], playgroundName: '实验楼 110', beginTime: '2026-12-14 09:00', endTime: '2026-12-14 09:45' },
+    { id: 2, name: '物理', teacherList: ['王'], playgroundName: '实验楼 110', beginTime: '2026-12-14 09:45', endTime: '2026-12-14 10:30' },
+    { id: 3, name: '物理', teacherList: ['王'], playgroundName: '艺术楼 201', beginTime: '2026-12-14 10:30', endTime: '2026-12-14 11:15' },
+    { id: 4, name: '物理', teacherList: ['王'], playgroundName: '实验楼 110', beginTime: '2026-12-14 11:20', endTime: '2026-12-14 12:05' },
+    { id: 5, name: '数学', beginTime: '2026-12-15 09:00', endTime: '2026-12-15 09:45' },
+    { id: 6, name: '通宵', beginTime: '2026-12-13 23:00', endTime: '2026-12-14 00:30' },
+    { id: 7, name: '通宵', beginTime: '2026-12-14 00:30', endTime: '2026-12-14 01:30' }
+  ]);
+  const blocks = mergeDaySchedule(entries, dayStart);
+  assert.deepEqual(blocks.map(b => b.name), ['通宵', '物理', '物理', '物理']);
+  assert.equal(blocks[0].start, dayStart);
+  assert.equal(blocks[0].end, dayStart + 90 * 60000);
+  assert.deepEqual(blocks[0].parts.map(p => p.id), ['6', '7']);
+  assert.equal(blocks[1].start, Date.parse('2026-12-14T01:00:00Z'));
+  assert.equal(blocks[1].end, Date.parse('2026-12-14T02:30:00Z'));
+  assert.deepEqual(blocks[1].parts.map(p => p.id), ['1', '2']);
+  assert.equal(blocks[2].parts.length, 1, 'a different room must not merge');
+  assert.equal(blocks[3].parts.length, 1, 'a gap must not merge');
+  assert.equal(blocks.some(b => b.name === '数学'), false, 'another day is excluded');
 });
 
 test('ICS has exclusive all-day end, UTC instant, escaped text, stable UID and UTF-8 folding', () => {

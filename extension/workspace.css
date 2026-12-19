@@ -1,7 +1,7 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 :root{color-scheme:light dark;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI Variable","Segoe UI","PingFang SC","Microsoft YaHei UI","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
-body{font:inherit;--bg:#f4f6fa;--ink:#191b22;--muted:#697485;--soft:#f1f4f8;--blue:#066ddc;--green:#148451;--orange:#bf5d09;--red:#d63e36;--card:#fff;--line:#e4e8f0;--sidebar:#edf1f7;--shadow:0 3px 14px #26355208,0 1px 3px #16315406;--rail:230px;--gap:20px;--tint:color-mix(in srgb,var(--blue) 11%,transparent);color-scheme:light;margin:0;color:var(--ink);background-color:var(--bg);overflow:hidden}
+body{font:inherit;--bg:#f4f6fa;--ink:#191b22;--muted:#697485;--soft:#f1f4f8;--blue:#066ddc;--green:#148451;--orange:#bf5d09;--red:#d63e36;--card:#fff;--line:#e4e8f0;--sidebar:#edf1f7;--shadow:0 3px 14px #26355208,0 1px 3px #16315406;--rail:230px;--gap:20px;--tint:color-mix(in srgb,var(--blue) 11%,transparent);--ui-radius:21px;color-scheme:light;margin:0;color:var(--ink);background-color:var(--bg);overflow:hidden}
 body[data-skin=pine]{--bg:#f2f6f5;--sidebar:#e7efec;--blue:#057760;--line:#dbe6e1;--soft:#eef5f1}
 body[data-skin=cream]{--bg:#f9f6f0;--sidebar:#f0ece3;--soft:#f8f5ef;--line:#ede5d9;--card:#fffefb;--ink:#26211f}
 /* paper was listed in SKINS but had no rule, so choosing 浅色 looked broken. */
@@ -42,11 +42,18 @@ body.has-bg[data-clear-cards] :is(.a-block:not(.a-next),#shell-view-assignments 
   background:transparent;backdrop-filter:none;box-shadow:none;text-shadow:var(--float-shadow);
   border-color:color-mix(in srgb,var(--ink) 10%,transparent)
 }
-.glass-options {display:flex;gap:14px 34px;flex-wrap:wrap;margin-top:18px}
-.glass-options label {display:grid;grid-template-columns:auto minmax(75px,1fr) 4ch;align-items:center;gap:13px;min-width:0;flex:1 1 285px;font-size:13px}
-.glass-options input {padding:0;width:100%;margin:0;cursor:pointer}
-.glass-options output {text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+.range-options {display:flex;gap:14px 34px;flex-wrap:wrap;margin-top:18px}
+.range-options label {display:grid;grid-template-columns:auto minmax(75px,1fr) 6ch;align-items:center;gap:13px;min-width:0;flex:1 1 285px;font-size:13px}
+.range-options input {padding:0;width:100%;margin:0;cursor:pointer}
+.range-options output {text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
 body:not(.has-bg) .glass-options {display:none}
+.radius-options {max-width:420px;margin-top:16px}
+.radius-preview {display:grid;grid-template-rows:0fr;max-width:420px;opacity:0;transition:grid-template-rows .24s ease,opacity .18s ease}
+.radius-preview.is-open {grid-template-rows:1fr;opacity:1}
+.radius-preview-clip {overflow:hidden;min-height:0}
+.radius-preview-card {margin-top:12px;min-height:84px;padding:16px 18px;display:flex;align-items:center;justify-content:space-between;gap:14px;min-width:0;border:2px solid var(--ink);border-radius:var(--ui-radius);background:var(--card);box-shadow:var(--shadow)}
+.radius-preview-card strong {font-size:14px;font-weight:600;color:var(--ink)}
+.radius-preview-card span {font-size:12px;color:var(--ink);opacity:.74;font-variant-numeric:tabular-nums}
 
 h1,h2,h3,h4,p{margin:0}h1,h2,h3,h4,strong{font-weight:620}h2{font-size:17px;letter-spacing:-.025em}h3{font-size:15px}
 a{color:var(--blue);text-decoration:none}
@@ -110,9 +117,9 @@ kbd{margin-left:auto;letter-spacing:0;font:500 11px system-ui;opacity:.86}
 .view-enter .home-grid>:nth-child(4){animation-delay:.105s}
 .view-enter .home-grid>:nth-child(5){animation-delay:.14s}
 .heading-enter{animation:view-in .22s cubic-bezier(.2,.75,.3,1) both;--enter-y:6px}
-#alert-bar{margin:0 0 15px;padding:10px 14px;color:var(--orange);border-radius:12px;background:var(--card);font-size:13px}
+#alert-bar{margin:0 0 15px;padding:10px 14px;color:var(--orange);border-radius:min(var(--ui-radius),12px);background:var(--card);font-size:13px}
 #toast{position:fixed;bottom:40px;left:50%;transform:translateX(-50%);padding:11px 22px;background:var(--ink);color:var(--bg);border-radius:30px;z-index:80;box-shadow:0 3px 20px #0002}
-.a-block,.card{background:var(--card);border:1px solid color-mix(in srgb,var(--line) 66%,transparent);border-radius:21px;box-shadow:var(--shadow);padding:22px;min-width:0}
+.a-block,.card{background:var(--card);border:1px solid color-mix(in srgb,var(--line) 66%,transparent);border-radius:var(--ui-radius);box-shadow:var(--shadow);padding:22px;min-width:0}
 .block-title{justify-content:space-between;gap:10px;margin-bottom:14px}
 .block-title h2{overflow-wrap:anywhere}
 .a-more{color:var(--blue);border-radius:8px;display:inline-flex;align-items:center;gap:3px;font-size:13px;padding:5px 0 5px 8px}
@@ -198,7 +205,7 @@ body[data-skin=midnight] .a-next :is(.a-countdown,.a-more){color:white;backgroun
 .file-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding-block:9px}
 .file-title{display:flex;align-items:center;gap:12px}
 .file-title svg{color:var(--blue)}
-dialog{border:none;border-radius:22px;padding:20px;max-width:94vw;width:620px;background:var(--card);color:var(--ink);box-shadow:0 20px 70px #0a183333}
+dialog{border:none;border-radius:var(--ui-radius);padding:20px;max-width:94vw;width:620px;background:var(--card);color:var(--ink);box-shadow:0 20px 70px #0a183333}
 dialog::backdrop,#scrim{background:#18233c38;backdrop-filter:blur(6px)}
 #spotlight{margin-top:15vh;padding:12px;border:1px solid var(--line)}
 #query{width:100%;font-size:18px;background:transparent;border:0;padding:12px 14px;outline:none}
@@ -207,7 +214,7 @@ dialog::backdrop,#scrim{background:#18233c38;backdrop-filter:blur(6px)}
 .result .muted{max-width:115px}
 .result.selected,.result.selected:hover{background:var(--tint);color:var(--blue)}
 #preview{width:min(92vw,990px)}
-.file-body{margin-top:14px;max-height:72vh;overflow:auto;text-align:center;background:var(--soft);border-radius:12px}
+.file-body{margin-top:14px;max-height:72vh;overflow:auto;text-align:center;background:var(--soft);border-radius:min(var(--ui-radius),12px)}
 .file-body img{max-width:100%;max-height:70vh}
 .file-body iframe{width:100%;height:66vh;border:0}
 #scrim{position:fixed;inset:0;z-index:18;border:0;width:100%;border-radius:0}

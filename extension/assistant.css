@@ -56,7 +56,7 @@
 .study-grid .study-cloud .check input { flex: 0 0 16px; margin: 2px 0; }
 .study-grid .study-status:not(:empty) { margin-top: 14px; }
 .study-grid .study-status[data-error="true"] { color: var(--red); }
-.study-grid .study-results { margin-top: 14px; padding: 14px 16px; background: var(--soft); border-radius: 16px; }
+.study-grid .study-results { margin-top: 14px; padding: 14px 16px; background: var(--soft); border-radius: min(var(--ui-radius), 16px); }
 .study-grid .study-results h3 { margin: 0; font-size: 15px; }
 .study-grid .study-output { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.8; margin-top: 10px; user-select: text; }
 @container study (max-width: 810px) {
