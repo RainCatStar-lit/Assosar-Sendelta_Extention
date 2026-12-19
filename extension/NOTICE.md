@@ -14,6 +14,6 @@ Assosar 项目代码按 MIT License 提供，完整文本随内测包根目录�
 
 Sendelta / Schoolis 等名称仅用于说明适配目标；本项目不是学校或 Schoolis 官方产品。不对服务端可用性、截止后接收或浏览器扩展商店审核作保证。
 
-## Assosar A 0.8.3-b1
+## Assosar A 0.8.3-b2
 
 独立修改版，基于 https://github.com/RainCatStar-lit/Assosar-Sendelta_Extention 的 dev 提交 6d14143d29547db393381e6947e2fa01632c33260b83d5728e8bfc141b51ed21。改动包含导航接管、布局、图标、作业分组与上传反馈、新增学业及资料模块、可选通知和学习助手。保留上游作品与署名，不代表校方或原作者发布。

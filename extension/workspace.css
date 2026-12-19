@@ -135,13 +135,22 @@ body[data-skin=midnight] .a-next{background-image:url('twilight.svg');color:whit
 body[data-skin=midnight] .a-next :is(.a-kicker,.a-when){color:#cde4ff}
 body[data-skin=midnight] .a-next h2{text-shadow:0 2px 12px #122447}
 body[data-skin=midnight] .a-next :is(.a-countdown,.a-more){color:white;background:#123f7cbd}
+body[data-skin=midnight] .a-next .a-clock{color:#eaf4ff;text-shadow:0 2px 12px #122447}
 @media(prefers-color-scheme:dark){
  body:not([data-skin]) .a-next{background-image:url('twilight.svg');color:white}
  body:not([data-skin]) .a-next :is(.a-kicker,.a-when){color:#cde4ff}
  body:not([data-skin]) .a-next h2{text-shadow:0 2px 12px #122447}
  body:not([data-skin]) .a-next :is(.a-countdown,.a-more){color:white;background:#123f7cbd}
+ body:not([data-skin]) .a-next .a-clock{color:#eaf4ff;text-shadow:0 2px 12px #122447}
 }
 .a-next h2{font-size:clamp(24px,2.35vw,36px);letter-spacing:-.035em;line-height:1.25;max-width:72%;overflow-wrap:anywhere;margin:18px 0 12px;font-weight:685;text-shadow:0 1px 12px #dfedff}
+.home-grid .a-next.has-clock{padding-right:calc(clamp(17px,2.4vw,30px) + clamp(80px,9vw,124px))}
+.home-grid .a-next.has-clock.is-seconds{padding-right:calc(clamp(17px,2.4vw,30px) + clamp(108px,12.5vw,178px))}
+.a-next .a-clock{position:absolute;right:clamp(17px,2.4vw,30px);top:50%;transform:translateY(-50%);font-size:clamp(22px,2.8vw,40px);font-weight:640;letter-spacing:-.035em;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums;color:#194f88;text-shadow:0 1px 10px #ffffffb8;pointer-events:none}
+.clock-options{margin-top:18px;display:grid;gap:10px}
+.clock-options .clock-title{font-size:13px;font-weight:600}
+.clock-options .clock-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px}
+.clock-options label{font-size:13px}
 .a-when,.a-kicker,.a-countdown{display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:#254971}
 .a-when{font-size:14px;line-height:1.6;font-weight:510;font-variant-numeric:tabular-nums}
 .a-when svg:nth-of-type(2){margin-left:10px}

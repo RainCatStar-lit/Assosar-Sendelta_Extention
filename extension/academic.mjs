@@ -293,9 +293,34 @@ function errorText(error) {
   return error instanceof SchoolError ? error.message : '暂时无法读取，请重试或在校宝原页查看。';
 }
 
-const PX_PER_MIN = 1.2;
+const BLOCK_H = 68;   // one single-period course block, excluding the adjustable gap
+const ROW_GAP = 14;   // extra blank band between morning/afternoon and afternoon/evening
+const BREAK_MIN = 60; // a gap of at least this many minutes counts as a major break
+const MERGE_GAP = 20 * 60000; // short breaks inside a double period still count as one block
+const CHIP_GAP_KEY = 'assosar-schedule-gap-v1';
+const CHIP_GAP_DEFAULT = 4, CHIP_GAP_MAX = 12;
 
-// Join back-to-back sessions of the same course (same day, name, place, teacher) into one block.
+function loadChipGap() {
+  try {
+    const raw = localStorage.getItem(CHIP_GAP_KEY);
+    if (raw == null) return CHIP_GAP_DEFAULT;
+    const value = Math.round(Number(raw));
+    return Number.isFinite(value) ? Math.min(CHIP_GAP_MAX, Math.max(0, value)) : CHIP_GAP_DEFAULT;
+  } catch { return CHIP_GAP_DEFAULT; }
+}
+function saveChipGap(value) {
+  try { localStorage.setItem(CHIP_GAP_KEY, String(value)); } catch { /* storage may be unavailable */ }
+}
+
+// The school labels sections like "[1] TOEFL Reading"; the subject is the name without that tag.
+export function subjectName(name) {
+  const text = str(name);
+  const clean = text.replace(/^(?:(?:\[[^\]]*\]|【[^】]*】)\s*)+/u, '').trim();
+  return clean || text;
+}
+
+// Join consecutive sessions of the same subject into one block, allowing the short
+// break between periods and aggregating their details.
 export function mergeDaySchedule(entries, dayStart) {
   const dayEnd = dayStart + DAY;
   const items = entries
@@ -305,10 +330,11 @@ export function mergeDaySchedule(entries, dayStart) {
   const merged = [];
   for (const item of items) {
     const last = merged.at(-1);
-    if (last && last.end === item.start && last.name === item.name &&
-        last.place === item.place && last.teacher === item.teacher) {
-      last.end = item.end;
+    if (last && item.start - last.end <= MERGE_GAP &&
+        subjectName(last.name) === subjectName(item.name)) {
+      last.end = Math.max(last.end, item.end);
       last.parts.push(item);
+      last.name = subjectName(last.name);
     } else {
       merged.push({ ...item, parts: [item] });
     }
@@ -339,8 +365,41 @@ function layoutLanes(blocks) {
   return sorted;
 }
 
+// Compress a week into equal-height start-time rows: short gaps disappear, long
+// breaks (lunch, after school) are flagged via breaksBefore, and a block spanning
+// another period keeps that span so columns remain comparable.
+export function layoutTimetableRows(days) {
+  const points = [];
+  days.forEach((day, dayIndex) => day.blocks.forEach((block, blockIndex) => {
+    points.push({
+      dayIndex, blockIndex,
+      start: Math.round((block.start - day.date) / 60000),
+      end: Math.round((block.end - day.date) / 60000)
+    });
+  }));
+  const rowStarts = [...new Set(points.map(point => point.start))].sort((a, b) => a - b);
+  const rowOf = new Map(rowStarts.map((minute, index) => [minute, index]));
+  const rowEnds = rowStarts.slice();
+  const rows = days.map(day => day.blocks.map(() => null));
+  for (const point of points) {
+    const row = rowOf.get(point.start);
+    let after = rowStarts.findIndex(minute => minute >= point.end);
+    if (after < 0) after = rowStarts.length;
+    const span = Math.max(1, after - row);
+    rows[point.dayIndex][point.blockIndex] = { row, span };
+    for (let index = row; index < row + span; index++) {
+      rowEnds[index] = Math.max(rowEnds[index], point.end);
+    }
+  }
+  const breaksBefore = rowStarts.map((start, index) =>
+    index > 0 && start - rowEnds[index - 1] >= BREAK_MIN);
+  return { rowStarts, rowEnds, breaksBefore, days: rows };
+}
+
 function schedule(root, ctx, alive) {
   let offset = 0, ticket = 0, timer;
+  let gap = loadChipGap();
+  root.style.setProperty('--ac-gap', gap + 'px');
   let listMode = root.clientWidth > 0 && root.clientWidth < 820;
   let narrow = listMode, observer = null;
   const onResize = () => {
@@ -366,6 +425,22 @@ function schedule(root, ctx, alive) {
     include.type = 'checkbox';
     const includeLabel = el('label', 'check');
     includeLabel.append(include, '导出时含待交作业');
+    const gapInput = el('input');
+    gapInput.type = 'range';
+    gapInput.min = '0'; gapInput.max = String(CHIP_GAP_MAX); gapInput.step = '1';
+    gapInput.value = String(gap);
+    gapInput.setAttribute('aria-label', '课程块间隙');
+    const gapOut = el('output', '', gap + 'px');
+    const gapLabel = el('label', 'ac-gap');
+    gapLabel.append(document.createTextNode('间隙'), gapInput, gapOut);
+    gapLabel.hidden = listMode;
+    gapInput.addEventListener('input', () => {
+      gap = Math.min(CHIP_GAP_MAX, Math.max(0, Math.round(Number(gapInput.value) || 0)));
+      root.style.setProperty('--ac-gap', gap + 'px');
+      gapOut.textContent = gap + 'px';
+      gapInput.setAttribute('aria-valuetext', gap + ' px');
+      saveChipGap(gap);
+    });
     const download = action('导出课表 .ics', () => {
       const events = include.checked ? [...entries, ...tasks.map(t => ({
         id: 'task-' + t.id, start: t.start, end: t.start + 60000, name: '截止 · ' + t.name
@@ -380,7 +455,7 @@ function schedule(root, ctx, alive) {
     download.disabled = true;
     const body = group('ac-stack');
     root.replaceChildren(bar(row(title, row(prev, action('本周', () => move(0)), next)),
-      row(mode, action('刷新', () => reload(true)), includeLabel, download)), body);
+      row(mode, action('刷新', () => reload(true)), gapLabel, includeLabel, download)), body);
     message(body, '正在读取本周课程…');
     let entries;
     try {
@@ -411,11 +486,14 @@ function schedule(root, ctx, alive) {
     const chips = new Map();
     const close = action('收起', () => { details.hidden = true; });
     const partsOf = e => e.parts ?? [e];
+    const placesOf = e => [...new Set(partsOf(e).map(p => p.place).filter(Boolean))];
+    const teachersOf = e => [...new Set(partsOf(e).map(p => p.teacher).filter(Boolean))];
     const adjustmentsOf = e => [...new Set(partsOf(e).map(p => p.adjustment).filter(Boolean))];
     const remarksOf = e => [...new Set(partsOf(e).map(p => p.remark).filter(Boolean))];
     function show(e) {
       const parts = partsOf(e);
-      const info = [e.allDay ? '全天' : clock(e.start) + ' – ' + clock(e.end), e.place, e.teacher].filter(Boolean).join('  ·  ');
+      const info = [e.allDay ? '全天' : clock(e.start) + ' – ' + clock(e.end),
+        placesOf(e).join(' / '), teachersOf(e).join(' / ')].filter(Boolean).join('  ·  ');
       details.replaceChildren(bar(heading(e.name), close),
         note(short(e.start) + '  ·  ' + info + (parts.length > 1 ? '  ·  连堂 ' + parts.length + ' 节' : '')));
       if (parts.length > 1) details.append(note('连堂：' + parts.map(p => clock(p.start) + '–' + clock(p.end)).join('、')));
@@ -431,13 +509,14 @@ function schedule(root, ctx, alive) {
         return b;
       }
       const b = action('', () => show(e), 'ac-chip ac-tone-' + (hash(e.name) % 5));
+      const places = placesOf(e).join(' / '), teachers = teachersOf(e).join(' / ');
       b.setAttribute('aria-label', [
-        e.allDay ? '全天' : clock(e.start) + ' – ' + clock(e.end), e.name, e.place, e.teacher,
+        e.allDay ? '全天' : clock(e.start) + ' – ' + clock(e.end), e.name, places, teachers,
         ...adjustmentsOf(e).map(mark => '调课标记 ' + mark)
       ].filter(Boolean).join('，'));
       b.append(el('small', '', e.allDay ? '全天' : clock(e.start) + ' – ' + clock(e.end)), el('b', '', e.name));
-      if (e.place) b.append(el('span', '', e.place));
-      if (e.teacher) b.append(el('span', '', e.teacher));
+      if (places) b.append(el('span', '', places));
+      if (teachers) b.append(el('span', '', teachers));
       const marks = adjustmentsOf(e);
       if (marks.length) b.append(el('em', '', '调课标记 ' + marks.join('、')));
       if (!e.allDay) chips.set(b, e);
@@ -462,16 +541,19 @@ function schedule(root, ctx, alive) {
       const shown = first < 0 ? [] : days.slice(first, last + 1);
       if (shown.length) {
         const mergedDays = shown.map(d => ({ ...d, blocks: mergeDaySchedule(d.courses, d.date) }));
-        const spans = mergedDays.flatMap(d => d.blocks.map(e => [
-          Math.max(0, (e.start - d.date) / 60000), Math.min(1440, (e.end - d.date) / 60000)
-        ]));
-        let startMin = 0, endMin = 0, pad = 10, height = 0;
-        if (spans.length) {
-          startMin = Math.max(0, Math.floor(Math.min(...spans.map(s => s[0])) / 30) * 30);
-          endMin = Math.min(1440, Math.ceil(Math.max(...spans.map(s => s[1])) / 30) * 30);
-          if (endMin <= startMin) endMin = Math.min(1440, startMin + 30);
-          height = pad * 2 + (endMin - startMin) * PX_PER_MIN;
+        const geometry = layoutTimetableRows(mergedDays);
+        const rows = geometry.rowStarts.length, pad = 10;
+        const rowTops = [], rowGaps = [];
+        let cursor = pad;
+        for (let index = 0; index < rows; index++) {
+          const extra = index > 0 && geometry.breaksBefore[index] ? ROW_GAP : 0;
+          rowGaps[index] = extra;
+          cursor += extra;
+          rowTops[index] = cursor;
+          cursor += BLOCK_H;
         }
+        const baseHeight = rows ? cursor + pad : 0;
+        const height = rows ? `calc(${baseHeight}px + ${rows - 1} * var(--ac-gap))` : '0px';
         const columns = '60px repeat(' + shown.length + ', minmax(104px, 1fr))';
         board.style.gridTemplateColumns = columns;
         board.style.maxWidth = (60 + shown.length * 260) + 'px';
@@ -481,34 +563,36 @@ function schedule(root, ctx, alive) {
           board.append(group('ac-slot', note('全天'), note('待交')),
             ...shown.map(d => group('ac-cell ac-extras', ...d.extras.map(chip))));
         }
-        if (spans.length) {
+        if (rows) {
           const grid = group('ac-timegrid'), times = group('ac-times'), layer = group('ac-days');
           grid.style.gridTemplateColumns = columns;
-          times.style.height = layer.style.height = height + 'px';
+          times.style.height = layer.style.height = height;
           layer.style.gridTemplateColumns = 'repeat(' + shown.length + ', minmax(0, 1fr))';
-          for (let m = startMin; m < endMin; m += 30) {
-            const label = el('span', '', clock(base + m * 60000));
-            label.style.top = (pad + (m - startMin) * PX_PER_MIN) + 'px';
+          geometry.rowStarts.forEach((minute, index) => {
+            const label = el('span', '', clock(base + minute * 60000));
+            label.style.top = `calc(${rowTops[index] + 2}px + ${index} * var(--ac-gap))`;
             times.append(label);
-          }
-          for (let m = Math.ceil(startMin / 60) * 60; m < endMin; m += 60) {
+          });
+          for (let index = 1; index < rows; index++) {
             const line = el('i', 'ac-hourline');
-            line.style.top = (pad + (m - startMin) * PX_PER_MIN) + 'px';
+            line.style.top = `calc(${rowTops[index]}px + ${index} * var(--ac-gap))`;
             layer.append(line);
           }
-          mergedDays.forEach(d => {
+          mergedDays.forEach((d, dayIndex) => {
             const column = group('ac-daycol' + (d.date === today ? ' ac-current-col' : ''));
+            const spots = new Map(d.blocks.map((block, index) => [block, geometry.days[dayIndex][index]]));
             for (const e of layoutLanes(d.blocks)) {
+              const spot = spots.get(e);
               const b = chip(e);
-              const from = Math.max(0, (e.start - d.date) / 60000), to = Math.min(1440, (e.end - d.date) / 60000);
-              const box = Math.max(2, (to - from) * PX_PER_MIN - 2);
-              b.style.top = (pad + (from - startMin) * PX_PER_MIN + 1) + 'px';
-              b.style.height = box + 'px';
+              const spanGap = rowGaps.slice(spot.row + 1, spot.row + spot.span)
+                .reduce((sum, gap) => sum + gap, 0);
+              b.style.top = `calc(${rowTops[spot.row]}px + ${spot.row} * var(--ac-gap))`;
+              b.style.height = `calc(${spot.span * BLOCK_H + spanGap}px + ${spot.span - 1} * var(--ac-gap))`;
               const share = 100 / e.lanes;
-              b.style.left = e.lanes > 1 ? `calc(${e.lane * share}% + 2px)` : '2px';
-              b.style.width = e.lanes > 1 ? `calc(${share}% - 4px)` : 'calc(100% - 4px)';
-              if (box < 64) b.classList.add('ac-compact');
-              if (box < 48) b.classList.add('ac-tiny');
+              b.style.left = e.lanes > 1
+                ? `calc(${e.lane * share}% + var(--ac-gap) * 0.5)`
+                : 'calc(var(--ac-gap) * 0.5)';
+              b.style.width = e.lanes > 1 ? `calc(${share}% - var(--ac-gap))` : 'calc(100% - var(--ac-gap))';
               column.append(b);
             }
             layer.append(column);
@@ -518,7 +602,7 @@ function schedule(root, ctx, alive) {
           layer.append(marker);
           grid.append(times, layer);
           board.append(grid);
-          axis = { shown, startMin, endMin, pad };
+          axis = { shown, pad, rowH: BLOCK_H, rowTops, rowStarts: geometry.rowStarts, rowEnds: geometry.rowEnds };
         }
         body.append(group('ac-scroll', board));
       }
@@ -544,12 +628,21 @@ function schedule(root, ctx, alive) {
       remaining.textContent = course ? '距' + (active ? '下' : '上') + '课 ' + duration : '';
       for (const [b, e] of chips) b.classList.toggle('ac-current', now >= e.start && now < e.end);
       if (marker && axis) {
-        // The day columns share one linear time axis; position the line by real elapsed minutes.
+        // Rows have equal height and may be separated by blank break bands; use rowTops.
         const m = (now - today) / 60000;
-        const visible = axis.shown.some(d => d.date === today) && m >= axis.startMin && m < axis.endMin;
+        let row = -1;
+        for (let index = 0; index < axis.rowStarts.length; index++) {
+          if (axis.rowStarts[index] > m) break;
+          row = index;
+        }
+        const visible = row >= 0 && m < axis.rowEnds[row] && axis.shown.some(d => d.date === today);
         marker.hidden = !visible;
         if (visible) {
-          marker.style.top = (axis.pad + (m - axis.startMin) * PX_PER_MIN) + 'px';
+          const from = axis.rowStarts[row];
+          const next = row + 1 < axis.rowStarts.length ? axis.rowStarts[row + 1] : axis.rowEnds[row];
+          const to = Math.max(from + 1, Math.min(axis.rowEnds[row], next));
+          const fraction = Math.min(1, Math.max(0, (m - from) / (to - from)));
+          marker.style.top = `calc(${axis.rowTops[row] + fraction * axis.rowH}px + ${row} * var(--ac-gap))`;
           marker.firstChild.textContent = clock(now);
         }
       }

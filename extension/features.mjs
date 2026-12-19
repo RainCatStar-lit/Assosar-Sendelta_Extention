@@ -30,6 +30,7 @@ export function defaultPrefs() {
     enabled: Object.fromEntries(MODULES.map(module => [module.id, true])),
     skin: 'system',
     radius: 21,
+    clock: { show: true, format: 'hm' },
     background: { scrim: 0.55, glass: 0.30, label: '' }
   };
 }
@@ -53,9 +54,10 @@ export function normalizePrefs(value) {
   for (const module of MODULES) enabled[module.id] = value.enabled?.[module.id] !== false;
   const skin = SKINS.some(item => item.id === value.skin) ? value.skin : 'system';
   const radius = Number.isFinite(value.radius) ? clamp(value.radius, 0, 40) : base.radius;
+  const clock = { show: value.clock?.show !== false, format: value.clock?.format === 'hms' ? 'hms' : 'hm' };
   const scrim = Number.isFinite(value.background?.scrim) ? clamp(value.background.scrim, 0, 0.9) : base.background.scrim;
   const glass = Number.isFinite(value.background?.glass) ? clamp(value.background.glass, 0, 1) : base.background.glass;
-  return { order, enabled, skin, radius, background: { scrim, glass, label: typeof value.background?.label === 'string' ? value.background.label.slice(0, 120) : '' } };
+  return { order, enabled, skin, radius, clock, background: { scrim, glass, label: typeof value.background?.label === 'string' ? value.background.label.slice(0, 120) : '' } };
 }
 
 export function loadPrefs(storage = globalThis.localStorage) {

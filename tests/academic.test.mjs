@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { monday, normalizeSchedule, loadSchedule, calendarText, loadScores, scoreHistory,
   estimateGpa, clearAcademic, attendanceStats, attendanceSummary, attendancePage, requiredExamScore,
-  mergeDaySchedule } from '../extension/academic.mjs';
+  mergeDaySchedule, layoutTimetableRows, subjectName } from '../extension/academic.mjs';
 
 function fixture(t, answer) {
   const oldFetch = globalThis.fetch;
@@ -50,28 +50,61 @@ test('schedule reads the requested week in school time, orders and normalizes te
   assert.throws(() => normalizeSchedule([{ beginTime: '2026-02-03', endTime: '2026-02-01' }]), /格式/);
 });
 
-test('back-to-back sessions of the same course merge into one block, clipped to the day', () => {
+test('consecutive sessions of the same subject merge across section tags and short breaks', () => {
   const dayStart = monday(0, Date.parse('2026-12-16T04:00:00Z'));
   const entries = normalizeSchedule([
-    { id: 1, name: '物理', teacherList: ['王'], playgroundName: '实验楼 110', beginTime: '2026-12-14 09:00', endTime: '2026-12-14 09:45' },
-    { id: 2, name: '物理', teacherList: ['王'], playgroundName: '实验楼 110', beginTime: '2026-12-14 09:45', endTime: '2026-12-14 10:30' },
-    { id: 3, name: '物理', teacherList: ['王'], playgroundName: '艺术楼 201', beginTime: '2026-12-14 10:30', endTime: '2026-12-14 11:15' },
-    { id: 4, name: '物理', teacherList: ['王'], playgroundName: '实验楼 110', beginTime: '2026-12-14 11:20', endTime: '2026-12-14 12:05' },
-    { id: 5, name: '数学', beginTime: '2026-12-15 09:00', endTime: '2026-12-15 09:45' },
-    { id: 6, name: '通宵', beginTime: '2026-12-13 23:00', endTime: '2026-12-14 00:30' },
-    { id: 7, name: '通宵', beginTime: '2026-12-14 00:30', endTime: '2026-12-14 01:30' }
+    { id: 1, name: '[1] 物理', teacherList: ['王'], playgroundName: '实验楼 110', beginTime: '2026-12-14 09:00', endTime: '2026-12-14 09:45' },
+    { id: 2, name: '[2] 物理', teacherList: ['李'], playgroundName: '艺术楼 201', beginTime: '2026-12-14 09:50', endTime: '2026-12-14 10:35' },
+    { id: 3, name: '物理', teacherList: ['王'], playgroundName: '实验楼 110', beginTime: '2026-12-14 10:40', endTime: '2026-12-14 11:25' },
+    { id: 4, name: '化学', teacherList: ['陈'], playgroundName: '实验楼 110', beginTime: '2026-12-14 11:25', endTime: '2026-12-14 12:10' },
+    { id: 5, name: '物理', teacherList: ['王'], playgroundName: '实验楼 110', beginTime: '2026-12-14 13:00', endTime: '2026-12-14 13:45' },
+    { id: 9, name: '物理', teacherList: ['王'], playgroundName: '实验楼 110', beginTime: '2026-12-14 14:10', endTime: '2026-12-14 14:55' },
+    { id: 6, name: '数学', beginTime: '2026-12-15 09:00', endTime: '2026-12-15 09:45' },
+    { id: 7, name: '通宵', beginTime: '2026-12-13 23:00', endTime: '2026-12-14 00:30' },
+    { id: 8, name: '通宵', beginTime: '2026-12-14 00:30', endTime: '2026-12-14 01:30' }
   ]);
   const blocks = mergeDaySchedule(entries, dayStart);
-  assert.deepEqual(blocks.map(b => b.name), ['通宵', '物理', '物理', '物理']);
+  assert.deepEqual(blocks.map(b => b.name), ['通宵', '物理', '化学', '物理', '物理']);
   assert.equal(blocks[0].start, dayStart);
   assert.equal(blocks[0].end, dayStart + 90 * 60000);
-  assert.deepEqual(blocks[0].parts.map(p => p.id), ['6', '7']);
+  assert.deepEqual(blocks[0].parts.map(p => p.id), ['7', '8']);
   assert.equal(blocks[1].start, Date.parse('2026-12-14T01:00:00Z'));
-  assert.equal(blocks[1].end, Date.parse('2026-12-14T02:30:00Z'));
-  assert.deepEqual(blocks[1].parts.map(p => p.id), ['1', '2']);
-  assert.equal(blocks[2].parts.length, 1, 'a different room must not merge');
-  assert.equal(blocks[3].parts.length, 1, 'a gap must not merge');
+  assert.equal(blocks[1].end, Date.parse('2026-12-14T03:25:00Z'));
+  assert.deepEqual(blocks[1].parts.map(p => p.id), ['1', '2', '3']);
+  assert.equal(blocks[2].parts.length, 1, 'a different subject must not merge');
+  assert.equal(blocks[3].parts.length, 1, 'a long break must not merge');
+  assert.equal(blocks[4].parts.length, 1, 'a long break must not merge');
   assert.equal(blocks.some(b => b.name === '数学'), false, 'another day is excluded');
+});
+
+test('subject labels ignore leading section tags', () => {
+  assert.equal(subjectName('[1] TOEFL Reading'), 'TOEFL Reading');
+  assert.equal(subjectName('【W16特殊】 Self Study'), 'Self Study');
+  assert.equal(subjectName('[01][A] 数学 '), '数学');
+  assert.equal(subjectName('  '), '');
+});
+
+test('week rows align by start time, span overlapping periods and ignore gaps', () => {
+  const mondayStart = Date.parse('2026-12-14T00:00:00+08:00');
+  const at = (day, hour, minute) => mondayStart + day * 86400000 + (hour * 60 + minute) * 60000;
+  const days = [
+    { date: mondayStart, blocks: [
+      { start: at(0, 8, 0), end: at(0, 9, 30) },
+      { start: at(0, 10, 0), end: at(0, 10, 45) },
+      { start: at(0, 19, 0), end: at(0, 20, 25) }
+    ] },
+    { date: at(1, 0, 0), blocks: [
+      { start: at(1, 8, 0), end: at(1, 8, 45) },
+      { start: at(1, 9, 0), end: at(1, 9, 45) },
+      { start: at(1, 20, 40), end: at(1, 22, 0) }
+    ] }
+  ];
+  const geometry = layoutTimetableRows(days);
+  assert.deepEqual(geometry.rowStarts, [480, 540, 600, 1140, 1240]);
+  assert.deepEqual(geometry.rowEnds, [570, 585, 645, 1225, 1320]);
+  assert.deepEqual(geometry.breaksBefore, [false, false, false, true, false]);
+  assert.deepEqual(geometry.days[0], [{ row: 0, span: 2 }, { row: 2, span: 1 }, { row: 3, span: 1 }]);
+  assert.deepEqual(geometry.days[1], [{ row: 0, span: 1 }, { row: 1, span: 1 }, { row: 4, span: 1 }]);
 });
 
 test('ICS has exclusive all-day end, UTC instant, escaped text, stable UID and UTF-8 folding', () => {

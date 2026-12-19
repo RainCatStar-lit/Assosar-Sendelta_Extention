@@ -106,3 +106,15 @@ test('custom corner radius defaults, clamps and persists with preferences', () =
   savePrefs({radius:0},store);
   assert.equal(loadPrefs(store).radius,0);
 });
+
+test('home clock settings default, validate and persist with preferences', () => {
+  const store=memoryStorage();
+  assert.deepEqual(defaultPrefs().clock,{show:true,format:'hm'});
+  assert.deepEqual(normalizePrefs({clock:{show:false,format:'hms'}}).clock,{show:false,format:'hms'});
+  assert.deepEqual(normalizePrefs({clock:{show:false,format:'unknown'}}).clock,{show:false,format:'hm'});
+  assert.deepEqual(normalizePrefs({clock:{show:'false'}}).clock,{show:true,format:'hm'});
+  assert.deepEqual(normalizePrefs({}).clock,{show:true,format:'hm'});
+  const prefs=defaultPrefs();prefs.clock={show:true,format:'hms'};
+  savePrefs(prefs,store);
+  assert.deepEqual(loadPrefs(store).clock,{show:true,format:'hms'});
+});

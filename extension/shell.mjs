@@ -162,13 +162,26 @@ function customize(root, ctx, repaint){
   }
   slider('scrim','背景遮罩',90);
   slider('glass','卡片不透明度',100);
+  const clockBox=el('div','clock-options'),clockRow=el('div','clock-row');
+  const clockToggle=check('在「下一节课」卡片右侧显示当前时间',prefs.clock.show,v=>{
+    prefs.clock.show=v;clockFormat.disabled=!v;savePrefs(prefs);
+  });
+  const clockFormatLabel=el('label','','时间格式');
+  const clockFormat=el('select');
+  clockFormat.append(option('时:分','hm'),option('时:分:秒','hms'));
+  clockFormat.value=prefs.clock.format==='hms'?'hms':'hm';
+  clockFormat.setAttribute('aria-label','时间格式');clockFormat.disabled=!prefs.clock.show;
+  clockFormat.onchange=()=>{prefs.clock.format=clockFormat.value==='hms'?'hms':'hm';savePrefs(prefs)};
+  clockFormatLabel.append(clockFormat);
+  clockRow.append(clockToggle,clockFormatLabel);
+  clockBox.append(el('div','clock-title','「下一节课」时间显示'),clockRow);
   file.onchange=async()=>{
     const img=file.files[0];if(!img)return;
     if(!/^image\/(jpeg|png|webp)$/.test(img.type)||img.size>MAX_BG_BYTES)return toast('请用不超过 8 MB 的 JPG、PNG 或 WebP。');
     try{await writeBackgroundBlob(img);setBackgroundUrl(URL.createObjectURL(img));toast('背景已保存在本机。')}catch{toast('无法保存背景。')}
   };
   bg.append(file,btn('选择本地背景',()=>file.click()),btn('移除',async()=>{try{await deleteBackgroundBlob();setBackgroundUrl('');file.value=''}catch{toast('无法移除背景')}}));
-  styling.append(radiusBox,preview,bg,sliders);root.append(styling);
+  styling.append(radiusBox,preview,bg,sliders,clockBox);root.append(styling);
   function sortable(name,rows,onMove,onToggle){
     const block=el('section','a-block');block.append(titleRow(name));
     rows.forEach(({id,label,on},i)=>{
@@ -339,7 +352,7 @@ export function mountShell(){
       section.append(box);return;
     }
     $('sync-all').title='同步 · 上次作业同步 '+time(cache.updatedAt);
-    if(activeView==='home')cleanup=mountHome(section,ctx,cards,prefs.enabled);
+    if(activeView==='home')cleanup=mountHome(section,ctx,cards,prefs.enabled,prefs.clock);
     else if(activeView==='cloud')cleanup=mountLibrary(section,ctx);
     else if(activeView==='assistant')cleanup=mountAssistant(section,ctx);
     else cleanup=mountAcademic(section,activeView,ctx);
@@ -373,6 +386,11 @@ export function mountShell(){
     menu(false);$('query').value='';search();dialog.showModal();$('query').focus();
   }
   $('spot-close').onclick=()=>dialog.close();
+  dialog.addEventListener('click',e=>{
+    if(e.target!==dialog)return;
+    const r=dialog.getBoundingClientRect();
+    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();
+  });
   $('find').onclick=$('mobile-find').onclick=find;$('query').oninput=search;
   dialog.addEventListener('close',()=>{$('hits').replaceChildren();results=[];$('query').value=''});
   document.addEventListener('keydown',e=>{
