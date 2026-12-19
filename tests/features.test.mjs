@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  MODULES, SKINS, STORAGE_KEY, defaultPrefs, normalizePrefs, loadPrefs, savePrefs,
+  MODULES, SKINS, FONT_PRESETS, FONT_SIZE_MIN, FONT_SIZE_MAX, FONT_SIZE_DEFAULT, BUILTIN_WALLPAPERS, STORAGE_KEY, defaultPrefs, normalizePrefs, normalizeFont, fontFamily, loadPrefs, savePrefs,
   orderedModules, visibleModules, viewableModules, toggleModule, moveModule
 } from '../extension/features.mjs';
 
@@ -117,4 +117,67 @@ test('home clock settings default, validate and persist with preferences', () =>
   const prefs=defaultPrefs();prefs.clock={show:true,format:'hms'};
   savePrefs(prefs,store);
   assert.deepEqual(loadPrefs(store).clock,{show:true,format:'hms'});
+});
+
+test('custom font setting sanitizes, validates and persists with preferences', () => {
+  const store=memoryStorage();
+  assert.equal(defaultPrefs().font,'');
+  assert.equal(normalizePrefs({}).font,'');
+  assert.equal(normalizePrefs({font:'  霞鹜文楷  '}).font,'霞鹜文楷');
+  assert.equal(normalizePrefs({font:42}).font,'');
+  assert.equal(normalizePrefs({font:'A'.repeat(200)}).font.length,120);
+  const cleaned=normalizePrefs({font:'霞鹜文楷; color:red'}).font;
+  assert.equal(cleaned,'霞鹜文楷 colorred');
+  assert.equal(/[;{}()]/.test(cleaned),false);
+  assert.equal(normalizeFont('微软雅黑'),'微软雅黑');
+  assert.equal(fontFamily(''),'');
+  assert.equal(fontFamily('霞鹜文楷, "Microsoft YaHei", sans-serif'),'"霞鹜文楷", "Microsoft YaHei", sans-serif');
+  assert.equal(fontFamily('serif'),'serif');
+  const prefs=defaultPrefs();prefs.font='霞鹜文楷';
+  savePrefs(prefs,store);
+  assert.equal(loadPrefs(store).font,'霞鹜文楷');
+  savePrefs({font:''},store);
+  assert.equal(loadPrefs(store).font,'');
+});
+
+test('built-in font presets are clean, named and resolve to CSS stacks', () => {
+  assert.ok(FONT_PRESETS.length>=5);
+  assert.equal(FONT_PRESETS[0].value,'');
+  assert.ok(FONT_PRESETS.every(preset=>preset.id&&preset.name&&typeof preset.value==='string'));
+  assert.ok(FONT_PRESETS.every(preset=>normalizeFont(preset.value)===preset.value));
+  const wenkai=FONT_PRESETS.find(preset=>preset.id==='wenkai');
+  assert.equal(fontFamily(wenkai.value),'"LXGW WenKai", "LXGW WenKai Screen", "STKaiti", "KaiTi", "Kaiti SC", serif');
+  assert.equal(fontFamily(FONT_PRESETS.find(preset=>preset.id==='mono').value).endsWith('monospace'),true);
+});
+
+test('interface font size defaults, clamps and persists with preferences', () => {
+  const store=memoryStorage();
+  assert.equal(FONT_SIZE_MIN,12);
+  assert.equal(FONT_SIZE_MAX,20);
+  assert.equal(FONT_SIZE_DEFAULT,14);
+  assert.equal(defaultPrefs().fontSize,14);
+  assert.equal(normalizePrefs({}).fontSize,14);
+  assert.equal(normalizePrefs({fontSize:16}).fontSize,16);
+  assert.equal(normalizePrefs({fontSize:99}).fontSize,20);
+  assert.equal(normalizePrefs({fontSize:1}).fontSize,12);
+  assert.equal(normalizePrefs({fontSize:15.6}).fontSize,16);
+  assert.equal(normalizePrefs({fontSize:'16'}).fontSize,14);
+  const prefs=defaultPrefs();prefs.fontSize=18;
+  savePrefs(prefs,store);
+  assert.equal(loadPrefs(store).fontSize,18);
+});
+
+test('built-in wallpapers validate and persist independently from local uploads', () => {
+  const store=memoryStorage();
+  assert.ok(BUILTIN_WALLPAPERS.some(item=>item.id==='yuxiachengqi'&&item.name==='余霞成绮'));
+  assert.equal(defaultPrefs().background.builtin,'');
+  assert.equal(normalizePrefs({}).background.builtin,'');
+  assert.equal(normalizePrefs({background:{builtin:'yuxiachengqi'}}).background.builtin,'yuxiachengqi');
+  assert.equal(normalizePrefs({background:{builtin:'../../x'}}).background.builtin,'');
+  assert.equal(normalizePrefs({background:{builtin:'yuxiachengqi',glass:0}}).background.glass,0);
+  const prefs=defaultPrefs();prefs.background.builtin='yuxiachengqi';prefs.background.glass=0;
+  savePrefs(prefs,store);
+  const loaded=loadPrefs(store);
+  assert.equal(loaded.background.builtin,'yuxiachengqi');
+  assert.equal(loaded.background.glass,0);
 });

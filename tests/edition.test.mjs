@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { layout,widgets,formatClock } from '../extension/dashboard.mjs';
 import { schoolURL,day } from '../extension/ui.mjs';
 import { safeLink,normalizeFile } from '../extension/library.mjs';
 import { EXTENSION_FILES } from '../scripts/build-beta.mjs';
-import { MODULES } from '../extension/features.mjs';
+import { MODULES, BUILTIN_WALLPAPERS } from '../extension/features.mjs';
 import { SITE } from '../extension/school.mjs';
 
 test('All native portal links keep route hashes, paths and opt out of takeover',()=>{
@@ -44,5 +44,15 @@ test('Every runtime import, UI resource and manifest icon is on the release allo
  const manifest=JSON.parse(await readFile(new URL('../extension/manifest.json',import.meta.url)));
  for(const icon of Object.values(manifest.icons))assert.ok(names.has(icon));
  assert.deepEqual(manifest.host_permissions,[SITE+'/*']);
- assert.deepEqual(manifest.optional_host_permissions,['https://api.deepseek.com/*']);
+  assert.deepEqual(manifest.optional_host_permissions,['https://api.deepseek.com/*']);
+});
+
+test('Every built-in wallpaper is present and bundled on the release allowlist',async()=>{
+ const names=new Set(EXTENSION_FILES);
+ for(const item of BUILTIN_WALLPAPERS){
+   for(const file of [item.file,item.thumb]){
+     assert.ok(names.has(file),file);
+     assert.ok((await stat(new URL('../extension/'+file,import.meta.url))).size>0,file);
+   }
+ }
 });

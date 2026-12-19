@@ -17,3 +17,8 @@ Sendelta / Schoolis 等名称仅用于说明适配目标；本项目不是学校
 ## Assosar A 0.8.3-b2
 
 独立修改版，基于 https://github.com/RainCatStar-lit/Assosar-Sendelta_Extention 的 dev 提交 6d14143d29547db393381e6947e2fa01632c33260b83d5728e8bfc141b51ed21。改动包含导航接管、布局、图标、作业分组与上传反馈、新增学业及资料模块、可选通知和学习助手。保留上游作品与署名，不代表校方或原作者发布。
+
+## 内置壁纸
+
+- 余霞成绮4K(有声)（Wallpaper Engine 创意工坊 3035352006），图源来自 P 站画师 Uomi（11065404），音乐 everything is quiet now。
+- 扩展内仅内置一张静态截图用作可选壁纸，不包含音频；壁纸版权归原作者所有。

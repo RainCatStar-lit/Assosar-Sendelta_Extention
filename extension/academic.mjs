@@ -296,9 +296,16 @@ function errorText(error) {
 const BLOCK_H = 68;   // one single-period course block, excluding the adjustable gap
 const ROW_GAP = 14;   // extra blank band between morning/afternoon and afternoon/evening
 const BREAK_MIN = 60; // a gap of at least this many minutes counts as a major break
+const ROW_MATCH_MIN = 15; // shifted start times (e.g. Monday 08:10 vs 08:00) share one row
 const MERGE_GAP = 20 * 60000; // short breaks inside a double period still count as one block
 const CHIP_GAP_KEY = 'assosar-schedule-gap-v1';
 const CHIP_GAP_DEFAULT = 4, CHIP_GAP_MAX = 12;
+
+function interfaceFontScale() {
+  if (typeof getComputedStyle !== 'function' || typeof document === 'undefined') return 1;
+  const value = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui-font-scale'));
+  return Number.isFinite(value) && value > 0 ? Math.min(1.6, Math.max(0.75, value)) : 1;
+}
 
 function loadChipGap() {
   try {
@@ -365,9 +372,9 @@ function layoutLanes(blocks) {
   return sorted;
 }
 
-// Compress a week into equal-height start-time rows: short gaps disappear, long
-// breaks (lunch, after school) are flagged via breaksBefore, and a block spanning
-// another period keeps that span so columns remain comparable.
+// Compress a week into equal-height period rows: nearby start times from different
+// days share a row, long breaks (lunch, after school) are flagged via breaksBefore,
+// and a block spanning another period keeps that span so columns remain comparable.
 export function layoutTimetableRows(days) {
   const points = [];
   days.forEach((day, dayIndex) => day.blocks.forEach((block, blockIndex) => {
@@ -377,15 +384,24 @@ export function layoutTimetableRows(days) {
       end: Math.round((block.end - day.date) / 60000)
     });
   }));
-  const rowStarts = [...new Set(points.map(point => point.start))].sort((a, b) => a - b);
-  const rowOf = new Map(rowStarts.map((minute, index) => [minute, index]));
+  const minutes = [...new Set(points.map(point => point.start))].sort((a, b) => a - b);
+  const rowStarts = [], rowLatest = [], rowOf = new Map();
+  for (const minute of minutes) {
+    const last = rowStarts.length - 1;
+    if (last >= 0 && minute - rowLatest[last] <= ROW_MATCH_MIN) {
+      rowLatest[last] = minute;
+    } else {
+      rowStarts.push(minute);
+      rowLatest.push(minute);
+    }
+    rowOf.set(minute, rowStarts.length - 1);
+  }
   const rowEnds = rowStarts.slice();
   const rows = days.map(day => day.blocks.map(() => null));
   for (const point of points) {
     const row = rowOf.get(point.start);
-    let after = rowStarts.findIndex(minute => minute >= point.end);
-    if (after < 0) after = rowStarts.length;
-    const span = Math.max(1, after - row);
+    let span = 1;
+    while (row + span < rowStarts.length && rowLatest[row + span] < point.end) span++;
     rows[point.dayIndex][point.blockIndex] = { row, span };
     for (let index = row; index < row + span; index++) {
       rowEnds[index] = Math.max(rowEnds[index], point.end);
@@ -542,15 +558,18 @@ function schedule(root, ctx, alive) {
       if (shown.length) {
         const mergedDays = shown.map(d => ({ ...d, blocks: mergeDaySchedule(d.courses, d.date) }));
         const geometry = layoutTimetableRows(mergedDays);
+        const scale = interfaceFontScale();
+        const blockH = Math.round(BLOCK_H * scale);
+        const rowGap = Math.round(ROW_GAP * scale);
         const rows = geometry.rowStarts.length, pad = 10;
         const rowTops = [], rowGaps = [];
         let cursor = pad;
         for (let index = 0; index < rows; index++) {
-          const extra = index > 0 && geometry.breaksBefore[index] ? ROW_GAP : 0;
+          const extra = index > 0 && geometry.breaksBefore[index] ? rowGap : 0;
           rowGaps[index] = extra;
           cursor += extra;
           rowTops[index] = cursor;
-          cursor += BLOCK_H;
+          cursor += blockH;
         }
         const baseHeight = rows ? cursor + pad : 0;
         const height = rows ? `calc(${baseHeight}px + ${rows - 1} * var(--ac-gap))` : '0px';
@@ -584,10 +603,11 @@ function schedule(root, ctx, alive) {
             for (const e of layoutLanes(d.blocks)) {
               const spot = spots.get(e);
               const b = chip(e);
+              if (spot.span > 1) b.classList.add('ac-multi');
               const spanGap = rowGaps.slice(spot.row + 1, spot.row + spot.span)
                 .reduce((sum, gap) => sum + gap, 0);
               b.style.top = `calc(${rowTops[spot.row]}px + ${spot.row} * var(--ac-gap))`;
-              b.style.height = `calc(${spot.span * BLOCK_H + spanGap}px + ${spot.span - 1} * var(--ac-gap))`;
+              b.style.height = `calc(${spot.span * blockH + spanGap}px + ${spot.span - 1} * var(--ac-gap))`;
               const share = 100 / e.lanes;
               b.style.left = e.lanes > 1
                 ? `calc(${e.lane * share}% + var(--ac-gap) * 0.5)`
@@ -602,7 +622,7 @@ function schedule(root, ctx, alive) {
           layer.append(marker);
           grid.append(times, layer);
           board.append(grid);
-          axis = { shown, pad, rowH: BLOCK_H, rowTops, rowStarts: geometry.rowStarts, rowEnds: geometry.rowEnds };
+          axis = { shown, pad, rowH: blockH, rowTops, rowStarts: geometry.rowStarts, rowEnds: geometry.rowEnds };
         }
         body.append(group('ac-scroll', board));
       }

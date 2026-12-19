@@ -107,6 +107,47 @@ test('week rows align by start time, span overlapping periods and ignore gaps', 
   assert.deepEqual(geometry.days[1], [{ row: 0, span: 1 }, { row: 1, span: 1 }, { row: 4, span: 1 }]);
 });
 
+test('staggered starts share a row and double periods keep their own span', () => {
+  const mondayStart = Date.parse('2026-12-14T00:00:00+08:00');
+  const at = (day, hour, minute) => mondayStart + day * 86400000 + (hour * 60 + minute) * 60000;
+  const days = [
+    { date: mondayStart, blocks: [
+      { start: at(0, 7, 40), end: at(0, 8, 10) },
+      { start: at(0, 8, 10), end: at(0, 8, 50) },
+      { start: at(0, 9, 0), end: at(0, 9, 40) },
+      { start: at(0, 9, 50), end: at(0, 10, 30) },
+      { start: at(0, 10, 40), end: at(0, 12, 10) },
+      { start: at(0, 14, 35), end: at(0, 15, 20) },
+      { start: at(0, 19, 0), end: at(0, 20, 25) }
+    ] },
+    { date: at(1, 0, 0), blocks: [
+      { start: at(1, 7, 40), end: at(1, 7, 55) },
+      { start: at(1, 8, 0), end: at(1, 8, 40) },
+      { start: at(1, 8, 50), end: at(1, 10, 20) },
+      { start: at(1, 10, 30), end: at(1, 12, 0) },
+      { start: at(1, 14, 35), end: at(1, 15, 20) },
+      { start: at(1, 20, 40), end: at(1, 22, 0) }
+    ] },
+    { date: at(2, 0, 0), blocks: [
+      { start: at(2, 9, 40), end: at(2, 10, 20) },
+      { start: at(2, 10, 30), end: at(2, 11, 10) },
+      { start: at(2, 11, 20), end: at(2, 12, 0) }
+    ] }
+  ];
+  const geometry = layoutTimetableRows(days);
+  assert.deepEqual(geometry.rowStarts, [460, 480, 530, 580, 630, 680, 875, 1140, 1240]);
+  assert.deepEqual(geometry.breaksBefore, [false, false, false, false, false, false, true, true, false]);
+  assert.deepEqual(geometry.days[0], [
+    { row: 0, span: 1 }, { row: 1, span: 1 }, { row: 2, span: 1 }, { row: 3, span: 1 },
+    { row: 4, span: 2 }, { row: 6, span: 1 }, { row: 7, span: 1 }
+  ]);
+  assert.deepEqual(geometry.days[1], [
+    { row: 0, span: 1 }, { row: 1, span: 1 }, { row: 2, span: 2 },
+    { row: 4, span: 2 }, { row: 6, span: 1 }, { row: 8, span: 1 }
+  ]);
+  assert.deepEqual(geometry.days[2], [{ row: 3, span: 1 }, { row: 4, span: 1 }, { row: 5, span: 1 }]);
+});
+
 test('ICS has exclusive all-day end, UTC instant, escaped text, stable UID and UTF-8 folding', () => {
   const entries = normalizeSchedule([
     { id: 'ID_SHOULD_NOT_APPEAR', name: '日程', beginTime: '2026-09-01', endTime: '2026-09-01 23:59:59', isAllDay: 1 },

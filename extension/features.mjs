@@ -1,5 +1,5 @@
 // Shell registry and local display preferences.
-// Only presentation is customisable: module visibility/order, skin, corner radius and background.
+// Only presentation is customisable: module visibility/order, skin, corner radius, font, clock and background.
 // No submission safety rule reads from this module.
 
 export const STORAGE_KEY = 'assosar-shell-prefs-v1';
@@ -24,14 +24,65 @@ export const SKINS = [
   { id: 'cream', name: '暖白', note: '高对比浅色' }
 ];
 
+export const FONT_PRESETS = [
+  { id: 'system', name: '系统默认', value: '' },
+  { id: 'sans', name: '思源黑体', value: '"Noto Sans SC", "Source Han Sans SC", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei UI", sans-serif' },
+  { id: 'serif', name: '思源宋体', value: '"Noto Serif SC", "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", SimSun, serif' },
+  { id: 'wenkai', name: '文楷', value: '"LXGW WenKai", "LXGW WenKai Screen", STKaiti, KaiTi, "Kaiti SC", serif' },
+  { id: 'round', name: '圆体', value: '"Yuanti SC", YouYuan, "PingFang SC", "Microsoft YaHei UI", sans-serif' },
+  { id: 'fangsong', name: '仿宋', value: 'FangSong, STFangsong, "FangSong_GB2312", serif' },
+  { id: 'mono', name: '等宽', value: '"Cascadia Code", "JetBrains Mono", Consolas, "SFMono-Regular", "Noto Sans SC", monospace' }
+];
+
+export const FONT_SIZE_MIN = 12;
+export const FONT_SIZE_MAX = 20;
+export const FONT_SIZE_DEFAULT = 14;
+
+export const BUILTIN_WALLPAPERS = [
+  { id: 'yuxiachengqi', name: '余霞成绮', note: '极光夜空与落日海滩', file: 'wallpaper-yuxia.jpg', thumb: 'wallpaper-yuxia-thumb.jpg' }
+];
+
+const GENERIC_FONTS = new Set([
+  'serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui',
+  'ui-serif', 'ui-sans-serif', 'ui-monospace', 'ui-rounded', 'emoji', 'math', 'fangsong'
+]);
+
+export function normalizeFont(value) {
+  if (typeof value !== 'string') return '';
+  return value
+    .replace(/[^\p{L}\p{N}\p{M} ,'"_.\-]/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 120);
+}
+
+export function fontFamily(value) {
+  const clean = normalizeFont(value);
+  if (!clean) return '';
+  const names = [];
+  for (const part of clean.split(',')) {
+    let name = part.trim();
+    if (name.length >= 2 && ((name[0] === '"' && name.endsWith('"')) || (name[0] === "'" && name.endsWith("'")))) {
+      name = name.slice(1, -1).trim();
+    }
+    if (!name) continue;
+    const lower = name.toLowerCase();
+    if (GENERIC_FONTS.has(lower)) names.push(lower);
+    else names.push('"' + name.replace(/["']/g, '') + '"');
+  }
+  return names.join(', ');
+}
+
 export function defaultPrefs() {
   return {
     order: MODULES.map(module => module.id),
     enabled: Object.fromEntries(MODULES.map(module => [module.id, true])),
     skin: 'system',
     radius: 21,
+    font: '',
+    fontSize: FONT_SIZE_DEFAULT,
     clock: { show: true, format: 'hm' },
-    background: { scrim: 0.55, glass: 0.30, label: '' }
+    background: { scrim: 0.55, glass: 0.30, label: '', builtin: '' }
   };
 }
 
@@ -54,10 +105,13 @@ export function normalizePrefs(value) {
   for (const module of MODULES) enabled[module.id] = value.enabled?.[module.id] !== false;
   const skin = SKINS.some(item => item.id === value.skin) ? value.skin : 'system';
   const radius = Number.isFinite(value.radius) ? clamp(value.radius, 0, 40) : base.radius;
+  const font = normalizeFont(value.font);
+  const fontSize = Number.isFinite(value.fontSize) ? clamp(Math.round(value.fontSize), FONT_SIZE_MIN, FONT_SIZE_MAX) : base.fontSize;
   const clock = { show: value.clock?.show !== false, format: value.clock?.format === 'hms' ? 'hms' : 'hm' };
   const scrim = Number.isFinite(value.background?.scrim) ? clamp(value.background.scrim, 0, 0.9) : base.background.scrim;
   const glass = Number.isFinite(value.background?.glass) ? clamp(value.background.glass, 0, 1) : base.background.glass;
-  return { order, enabled, skin, radius, clock, background: { scrim, glass, label: typeof value.background?.label === 'string' ? value.background.label.slice(0, 120) : '' } };
+  const builtin = BUILTIN_WALLPAPERS.some(item => item.id === value.background?.builtin) ? value.background.builtin : '';
+  return { order, enabled, skin, radius, font, fontSize, clock, background: { scrim, glass, label: typeof value.background?.label === 'string' ? value.background.label.slice(0, 120) : '', builtin } };
 }
 
 export function loadPrefs(storage = globalThis.localStorage) {

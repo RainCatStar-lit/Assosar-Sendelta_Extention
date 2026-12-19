@@ -73,7 +73,7 @@ body[data-skin=midnight] .home-grid .a-next { color-scheme:dark }
 body :is(
   #sidebar #find, #sidebar .nav-item:is(:hover,[aria-current=page],[aria-pressed=true]),
   .round, .a-next .a-more, .a-next .a-countdown,
-  .view-settings button, .disconnected button, #preview button,
+  .view-settings button:not(.bg-preset), .disconnected button, #preview button,
   #shell-view-assignments button:not(.task-row), #shell-view-assignments #search,
   .view-cloud button:not(.file-title), .study-grid button:not(.plan-task,.plan-other,.study-limits button),
   .ac-root button:not(.ac-chip,.ac-date,.ac-att-row,.ac-link),
@@ -182,7 +182,7 @@ body:not([data-no-refraction]) #spotlight[data-optics] {
 }
 #spotlight #spot-close {
   flex:none;padding:6px 10px;border:0;border-radius:999px;color:var(--blue);
-  background:transparent;box-shadow:none;font-size:14px;
+  background:transparent;box-shadow:none;font-size:calc(14px * var(--ui-font-scale, 1));
 }
 #spotlight #spot-close:hover { background:var(--tint) }
 #spotlight .result .muted { max-width:clamp(80px,27vw,172px) }
@@ -194,7 +194,7 @@ body:not([data-no-refraction]) #spotlight[data-optics] {
 #preview .file-body { background:var(--lens-fill) }
 @media (max-width:800px) {
   body #sidebar { background:var(--lens-layer);backdrop-filter:blur(32px) saturate(150%) }
-  #spotlight #query { font-size:16px }
+  #spotlight #query { font-size:calc(16px * var(--ui-font-scale, 1))}
 }
 
 /* Translucent switches and sliders. Keep native keyboard and focus behavior. */
