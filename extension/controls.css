@@ -73,7 +73,7 @@ body[data-skin=midnight] .home-grid .a-next { color-scheme:dark }
 body :is(
   #sidebar #find, #sidebar .nav-item:is(:hover,[aria-current=page],[aria-pressed=true]),
   .round, .a-next .a-more, .a-next .a-countdown,
-  .view-settings button, .disconnected button, #preview button,
+  .view-settings button:not(.bg-preset), .disconnected button, #preview button,
   #shell-view-assignments button:not(.task-row), #shell-view-assignments #search,
   .view-cloud button:not(.file-title), .study-grid button:not(.plan-task,.plan-other,.study-limits button),
   .ac-root button:not(.ac-chip,.ac-date,.ac-att-row,.ac-link),
@@ -153,7 +153,7 @@ body #shell-view-assignments :is(.task-actions button,#reload-detail,.syncbar bu
 body #shell-view-assignments :is(.attachments li,.queue li,#drop):not(:hover,:focus-within,[data-active=true]) { background:var(--lens-fill) }
 body #shell-view-assignments .task-row:hover:not([aria-current=true]) { background:var(--lens-hover) }
 body #shell-view-assignments .submission {
-  background:color-mix(in srgb,var(--lens-layer) 68%,var(--lens-fill));border-radius:17px;
+  background:color-mix(in srgb,var(--lens-layer) 68%,var(--lens-fill));border-radius:min(var(--ui-radius),17px);
   box-shadow:inset 0 1px var(--lens-peak),0 -2px 14px var(--lens-shadow);
 }
 body #shell-view-assignments .task-actions button[aria-pressed=true] { font-weight:650 }
@@ -168,7 +168,7 @@ body :is(#spotlight,#preview,#toast),body #alert-bar {
 }
 body #alert-bar { color:var(--orange) }
 body dialog::backdrop,body #scrim { background:#13223824;backdrop-filter:blur(4px) }
-body #spotlight { border-radius:28px;padding:10px }
+body #spotlight { border-radius:var(--ui-radius);padding:10px }
 body:not([data-no-refraction]) #spotlight[data-optics] {
   backdrop-filter:var(--rim-filter) saturate(150%);
 }
@@ -182,7 +182,7 @@ body:not([data-no-refraction]) #spotlight[data-optics] {
 }
 #spotlight #spot-close {
   flex:none;padding:6px 10px;border:0;border-radius:999px;color:var(--blue);
-  background:transparent;box-shadow:none;font-size:14px;
+  background:transparent;box-shadow:none;font-size:calc(14px * var(--ui-font-scale, 1));
 }
 #spotlight #spot-close:hover { background:var(--tint) }
 #spotlight .result .muted { max-width:clamp(80px,27vw,172px) }
@@ -194,7 +194,7 @@ body:not([data-no-refraction]) #spotlight[data-optics] {
 #preview .file-body { background:var(--lens-fill) }
 @media (max-width:800px) {
   body #sidebar { background:var(--lens-layer);backdrop-filter:blur(32px) saturate(150%) }
-  #spotlight #query { font-size:16px }
+  #spotlight #query { font-size:calc(16px * var(--ui-font-scale, 1))}
 }
 
 /* Translucent switches and sliders. Keep native keyboard and focus behavior. */
@@ -212,21 +212,21 @@ body .notice-options .notice-row > .notice-toggle::before {
   box-shadow:inset 0 0 0 1px #fffd,inset 0 -1px 3px #adc8e655,0 1px 4px #0c183446;
   transition:transform .27s cubic-bezier(.18,.87,.33,1.25);
 }
-body .glass-options input[type=range] {
+body .range-options input[type=range] {
   appearance:none;border:0;background:transparent;height:30px;
 }
-.glass-options input::-webkit-slider-runnable-track {
+.range-options input::-webkit-slider-runnable-track {
   height:7px;border-radius:20px;
   background:linear-gradient(to right,var(--blue) var(--filled),transparent var(--filled)),color-mix(in srgb,var(--ink) 15%,transparent);
   box-shadow:inset 0 1px 1px #12234126,0 1px var(--lens-peak);
 }
-.glass-options input::-webkit-slider-thumb {
+.range-options input::-webkit-slider-thumb {
   appearance:none;width:30px;height:20px;margin-top:-6.5px;border-radius:20px;
   background:linear-gradient(170deg,#fff,#f5faffda);border:1px solid #fffe;
   box-shadow:0 1px 6px #0d203945,inset 0 -1px 2px #adbfda45;
   transition:transform .18s;
 }
-.glass-options input:active::-webkit-slider-thumb { transform:scale(1.09) }
+.range-options input:active::-webkit-slider-thumb { transform:scale(1.09) }
 @media (forced-colors:none) {
   body input[type=checkbox]:not(.notice-toggle,.notice-chips input) {
     appearance:none;display:inline-grid;place-items:center;border-radius:5px;
@@ -241,7 +241,7 @@ body .glass-options input[type=range] {
 }
 @media (prefers-reduced-motion:reduce) {
   body button:active:not(:disabled),body .notice-chips span:active,
-  .glass-options input:active::-webkit-slider-thumb { transform:none!important;transition:none }
+  .range-options input:active::-webkit-slider-thumb { transform:none!important;transition:none }
 }
 @media (prefers-reduced-transparency:reduce),(prefers-contrast:more) {
   body,body[data-skin],body.has-bg :is(#sidebar,#sheet) {
@@ -251,7 +251,7 @@ body .glass-options input[type=range] {
   body :is(#spotlight,#preview,#toast) { backdrop-filter:none }
 }
 @media (forced-colors:active) {
-  body .notice-options .notice-row > .notice-toggle,body .glass-options input[type=range] { appearance:auto }
+  body .notice-options .notice-row > .notice-toggle,body .range-options input[type=range] { appearance:auto }
   body .notice-options .notice-row > .notice-toggle::before { display:none }
   body :is(button,input,textarea,select,.notice-chips span) { border:1px solid ButtonText }
   body :is(.chip[aria-pressed=true],.notice-chips input:checked + span) { outline:2px solid Highlight }

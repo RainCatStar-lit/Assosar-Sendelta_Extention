@@ -10,7 +10,7 @@ export const EXTENSION_FILES = Object.freeze([
   'workspace.css', 'controls.css', 'controls.mjs', 'refraction.mjs', 'wallpaper-tone.mjs', 'workspace.mjs', 'features.mjs', 'shell.mjs', 'school.mjs', 'storage.mjs',
   'attachments.mjs', 'uploads.mjs', 'submissions.mjs', 'reminders.mjs',
   'icon-16.png','icon-32.png','icon-48.png','icon-128.png',
-  'mark.svg','morning.svg','twilight.svg','ui.mjs','dashboard.mjs','library.mjs','assistant.mjs','assistant.css',
+  'mark.svg','morning.svg','twilight.svg','wallpaper-yuxia.jpg','wallpaper-yuxia-thumb.jpg','ui.mjs','dashboard.mjs','library.mjs','assistant.mjs','assistant.css',
   'assignment.mjs','assignment.css','academic.mjs','academic.css','reminder-options.mjs','reminder-options.css',
   'README.md', 'NOTICE.md'
 ]);
@@ -67,7 +67,7 @@ export async function buildBeta(root) {
   };
   const manifest = JSON.parse((await load('extension/manifest.json')).toString('utf8'));
   const version = manifest.version_name;
-  if (manifest.manifest_version !== 3 || !/^\d+\.\d+\.\d+-(?:beta|a)\.\d+$/.test(version) || manifest.version !== version.split('-')[0]) throw new Error('Expected matching MV3 beta version');
+  if (manifest.manifest_version !== 3 || !/^\d+\.\d+\.\d+-(?:(?:beta|a)\.\d+|b\d+)$/.test(version) || manifest.version !== version.split('-')[0]) throw new Error('Expected matching MV3 beta version');
   const mappings = [
     ...EXTENSION_FILES.map(name => [`extension/${name}`, `extension/${name}`]),
     ['LICENSE', 'LICENSE'],

@@ -9,12 +9,16 @@ export function layout(input={}) {
   return {order,off};
 }
 const D=86400000;
+export function formatClock(format='hm', now=Date.now()) {
+  return new Date(now + 28800000).toISOString().slice(11, format === 'hms' ? 19 : 16);
+}
 function action(label,go){
   const a=btn(label,go,'a-more');a.append(icon('right',13));return a;
 }
 function blank(text){return el('p','a-blank',text)}
-export function mountHome(root,ctx,config,enabled) {
+export function mountHome(root,ctx,config,enabled,clock) {
   const grid=el('div','home-grid'),slots={},marks=readMarks(ctx.account);
+  const clockPrefs={show:clock?.show!==false,format:clock?.format==='hms'?'hms':'hm'};
   const pending=ctx.items.filter(t=>t.learningTaskState===2);
   const ordered=groupByDate(pending,marks.pinned,Date.now()).flatMap(g=>g.items);
   const now=Date.now();
@@ -28,6 +32,7 @@ export function mountHome(root,ctx,config,enabled) {
   if(!grid.childElementCount)grid.append(blank('在设置里打开课表、作业或成绩，首页就能显示这些内容。'));
   root.append(grid);
   const {next,agenda,tasks,load,results}=slots;
+  if(next&&clockPrefs.show){next.classList.add('has-clock');if(clockPrefs.format==='hms')next.classList.add('is-seconds')}
   if(tasks){
     const title=titleRow('待交作业',action('全部',()=>go('assignments')));
     title.firstChild.append(el('span','a-count',pending.length));tasks.append(title);
@@ -64,6 +69,11 @@ export function mountHome(root,ctx,config,enabled) {
     });
     const key=el('div','a-legend');key.append(el('span','','已提交'),el('span','','待提交'));load.append(key);
   }
+  let clockNode=null;
+  function paintClock(node){
+    const text=formatClock(clockPrefs.format);
+    node.textContent=text;node.setAttribute('aria-label','当前时间 '+text);
+  }
   function paintSchedule(rows,error=false){
     const stamp=Date.now(),classes=rows.filter(c=>!c.allDay&&c.end>stamp);
     const today=rows.filter(c=>c.start<Date.parse(day()+'T00:00:00+08:00')+D&&c.end>Date.parse(day()+'T00:00:00+08:00'));
@@ -81,6 +91,10 @@ export function mountHome(root,ctx,config,enabled) {
         const countdown=el('span','a-countdown',(min>=60?Math.floor(min/60)+' 小时 ':'')+min%60+' 分钟后'+(live?'下课':'上课'));
         next.append(when,countdown);
       } else if(error)next.append(btn('重新加载',fetchWeek,'a-countdown'));
+      if(clockPrefs.show){
+        clockNode=el('div','a-clock');clockNode.setAttribute('role','timer');
+        paintClock(clockNode);next.append(clockNode);
+      }
     }
     if(agenda){
       agenda.replaceChildren(titleRow('今天的安排',action('课表',()=>go('schedule'))));
@@ -138,5 +152,16 @@ export function mountHome(root,ctx,config,enabled) {
       stamp.classList.toggle('expired',left<0);stamp.classList.toggle('urgent',left>=0&&left<D);
     }
   },60000);
-  return ()=>clearInterval(timer);
+  let clockTimer=0;
+  function scheduleClock(){
+    const local=Date.now()+28800000;
+    const wait=clockPrefs.format==='hms'?1000-local%1000:60000-local%60000;
+    clockTimer=setTimeout(()=>{
+      if(!root.isConnected)return;
+      if(clockNode?.isConnected)paintClock(clockNode);
+      scheduleClock();
+    },Math.max(50,wait));
+  }
+  if(next&&clockPrefs.show)scheduleClock();
+  return ()=>{clearInterval(timer);clearTimeout(clockTimer)};
 }
