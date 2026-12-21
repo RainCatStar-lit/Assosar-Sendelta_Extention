@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>下载作业附件</title>
+  <link rel="stylesheet" href="workspace.css">
+  <link rel="stylesheet" href="controls.css">
+  <link rel="stylesheet" href="download.css">
+  <script type="module" src="download.mjs"></script>
+</head>
+<body data-skin="system">
+  <main class="download-page">
+    <header class="download-head">
+      <img src="mark.svg" alt="" width="42" height="42">
+      <div>
+        <h1>下载作业附件</h1>
+        <p id="download-subject" class="muted">正在读取下载任务…</p>
+      </div>
+    </header>
+    <section class="a-block download-card" aria-labelledby="download-title">
+      <h2 id="download-title">作业附件</h2>
+      <p id="download-location" class="muted download-location">下载位置：桌面（默认）</p>
+      <div class="download-actions">
+        <button id="download-start" class="primary" type="button" disabled>一键下载全部附件</button>
+        <button id="download-pick" class="quiet" type="button" disabled>更改位置</button>
+        <button id="download-close" class="quiet" type="button">关闭</button>
+      </div>
+      <p id="download-status" role="status" aria-live="polite" class="muted"></p>
+      <ul id="download-list" class="download-list"></ul>
+    </section>
+    <p class="muted download-note">首次使用会在桌面打开文件夹选择窗口；确认后浏览器会记住这个文件夹，之后可一键保存。附件只会保存到本机，不会改动学校数据。</p>
+  </main>
+</body>
+</html>

@@ -18,12 +18,15 @@
 | --- | --- |
 | ![内置壁纸选择](docs/updates/0.8.4/wallpapers.png) | ![扁平化按钮与外观设置](docs/updates/0.8.4/appearance-flat.png) |
 
-![0.8.4 作业附件上传：格式与大小提示](docs/updates/0.8.4/upload-formats.png)
+| 0.8.4 一键下载附件 | 0.8.4 作业附件上传 |
+| --- | --- |
+| ![一键下载附件](docs/updates/0.8.4/download-attachments.png) | ![作业附件上传：格式与大小提示](docs/updates/0.8.4/upload-formats.png) |
 
 以上更新示意图使用合成示例数据在本机隔离预览中生成，不包含真实账号信息。早期界面预览由 `tests/edition-browser.mjs` 在隔离的浏览器中生成。运行 `node scripts/preview-refraction.mjs` 后，用 Edge 或 Chrome 打开 `evidence/edition/refraction.html`，可以拖动背景对比开启和关闭折射时的效果。
 
 ## 0.8.4 更新
 
+- 作业详情新增「一键下载附件」：将该作业的全部附件保存到本地；首次使用时会在桌面打开文件夹选择窗口，可随时更改保存位置，之后会记住所选文件夹。
 - 上传适配校宝原页格式：支持文档、表格、图片、音视频（含 M4A、MOV）、PPT 与压缩包；单文件上限提高到 300 MiB，最多 10 个文件；不支持的格式在选择时直接拦截并提示，上传超时延长到 10 分钟。
 - 「设置 → 外观」新增「扁平化按钮」开关：用不透明纯色按钮替代默认的半透明效果，在浅色、深色和壁纸背景下都更清晰。
 - 「设置 → 背景」新增四张本地内置壁纸：In the Morning Forest、The Witcher Landscape、云上喜马拉雅、Countryside，均为 1920×1080 静态图片。

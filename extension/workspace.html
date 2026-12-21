@@ -95,6 +95,15 @@
             <p id="detail-status" role="status" class="muted"></p>
             <p id="description" class="description" hidden></p>
             <ul id="attachments" class="attachments" hidden></ul>
+            <div id="download-box" class="download-box" hidden>
+              <p id="download-location" class="muted">下载位置：桌面（默认）</p>
+              <div class="download-actions">
+                <button id="download-attachments" type="button">选择文件夹并下载</button>
+                <button id="download-pick" class="quiet" type="button">更改位置</button>
+              </div>
+              <p id="download-status" role="status" aria-live="polite" class="muted"></p>
+              <p id="download-note" class="muted">首次下载会在桌面打开文件夹选择窗口，确认后会记住位置。</p>
+            </div>
             <section id="teacher-feedback" hidden>
               <h4>老师反馈</h4>
               <strong id="task-grade" hidden></strong>

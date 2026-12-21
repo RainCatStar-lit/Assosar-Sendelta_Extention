@@ -13,6 +13,7 @@ export const EXTENSION_FILES = Object.freeze([
   'mark.svg','morning.svg','twilight.svg','wallpaper-yuxia.jpg','wallpaper-yuxia-thumb.jpg',
   'wallpaper-forest.jpg','wallpaper-forest-thumb.jpg','wallpaper-witcher.jpg','wallpaper-witcher-thumb.jpg',
   'wallpaper-himalaya.jpg','wallpaper-himalaya-thumb.jpg','wallpaper-countryside.jpg','wallpaper-countryside-thumb.jpg',
+  'download.html','download.mjs','download.css','downloads.mjs',
   'ui.mjs','dashboard.mjs','library.mjs','assistant.mjs','assistant.css',
   'assignment.mjs','assignment.css','academic.mjs','academic.css','reminder-options.mjs','reminder-options.css',
   'README.md', 'NOTICE.md'

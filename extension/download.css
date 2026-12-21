@@ -1,0 +1,39 @@
+html { background: var(--bg); }
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  overflow: auto;
+}
+.download-page { width: min(100%, 700px); display: grid; gap: 14px; }
+.download-head { display: flex; align-items: center; gap: 14px; }
+.download-head img { width: 42px; height: 42px; border-radius: 12px; flex: 0 0 auto; }
+.download-head h1 { margin: 0; font-size: calc(20px * var(--ui-font-scale, 1)); }
+.download-head p { margin: 3px 0 0; }
+.download-card { display: grid; gap: 12px; }
+.download-card h2 { margin: 0; font-size: calc(16px * var(--ui-font-scale, 1)); }
+.download-location { margin: 0; }
+.download-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.download-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.download-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  border-radius: 12px;
+  background: var(--soft);
+  font-size: calc(13px * var(--ui-font-scale, 1));
+}
+.download-list li .name { min-width: 0; overflow-wrap: anywhere; }
+.download-list li .state { flex: 0 0 auto; color: var(--muted); }
+.download-list li[data-state="done"] .state { color: var(--green); }
+.download-list li[data-state="error"] .state { color: var(--red); }
+#download-status[data-error="true"] { color: var(--red); }
+.download-note { margin: 0; font-size: calc(12px * var(--ui-font-scale, 1)); }
+@media (max-width: 480px) {
+  body { padding: 14px; place-items: start center; }
+  .download-actions button { flex: 1 1 120px; }
+}
