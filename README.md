@@ -4,7 +4,7 @@
 
 [![0.8.3-b3 第一轮公开内测](https://img.shields.io/badge/0.8.3--b3-Pre--release-4F46E5?style=flat-square&logo=github)](https://github.com/RainCatStar-lit/Assosar-Sendelta_Extention/releases) [![支持 Chrome 和 Edge，Manifest V3](https://img.shields.io/badge/Chrome%20%2F%20Edge-MV3-2563EB?style=flat-square&logo=googlechrome&logoColor=white)](#安装与回退) [![MIT 许可证](https://img.shields.io/badge/License-MIT-15803D?style=flat-square)](LICENSE)
 
-Assosar 是面向校宝学生端的 Chrome / Edge 扩展，把课表、待交作业、成绩和常用入口放进一个工作台。**非学校官方产品，不是稳定版，也未上架浏览器商店。**
+Assosar 是校宝学生端的非官方 Chrome / Edge 扩展，可集中查看课表、作业和成绩。项目仍在内测，未上架浏览器商店。[查看贡献者](#贡献者)
 
 ## 第一轮公开内测：0.8.3-b3
 
@@ -42,6 +42,11 @@ Assosar 是面向校宝学生端的 Chrome / Edge 扩展，把课表、待交作
 请注明**扩展版本、浏览器版本、主题或系统「减少动态效果」设置、复现步骤与实际表现**。欢迎使用合成数据的截图或录屏；请先遮盖个人信息，不要公开发送密码、Cookie、令牌、原始 HAR、答案、成绩或私人附件链接。
 
 欢迎参与 UI 与无障碍、文档、测试和只读模块。请先阅读[贡献指南](https://github.com/RainCatStar-lit/Assosar-Sendelta_Extention/blob/dev/CONTRIBUTING.md)，一般开发 PR 投向 [`dev`](https://github.com/RainCatStar-lit/Assosar-Sendelta_Extention/tree/dev)。涉及学校写入、权限或数据外发的更改请先开 Issue 讨论。开发可参考[脱敏接口地图](https://github.com/RainCatStar-lit/Assosar-Sendelta_Extention/blob/dev/docs/api-map.md)和[模块清单](https://github.com/RainCatStar-lit/Assosar-Sendelta_Extention/blob/dev/docs/2.0-school-modules.md)。
+
+## 贡献者
+
+- [AtheNoctua](https://github.com/AtheNoctua)：开发了 Assosar A 学习工作台，包括学习首页、课表周视图、成绩、考勤与资料库（[PR #4](https://github.com/RainCatStar-lit/Assosar-Sendelta_Extention/pull/4) · [A 版分支](https://github.com/RainCatStar-lit/Assosar-Sendelta_Extention/tree/assosar-AtheNoctua-A)）。
+- [flour1sh1ng](https://github.com/flour1sh1ng)：在 A 版基础上改进模块切换动效、主题与布局，以及首页时钟和字体设置；这些改进用于首轮公开内测候选 `0.8.3-b3`（[PR #5](https://github.com/RainCatStar-lit/Assosar-Sendelta_Extention/pull/5) · [PR #8](https://github.com/RainCatStar-lit/Assosar-Sendelta_Extention/pull/8)）。
 
 ## 许可与来源
 
