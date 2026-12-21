@@ -4,7 +4,7 @@
 
 [![AtheNoctua A 预览版](https://img.shields.io/badge/AtheNoctua-A%20Preview-4F46E5?style=flat-square&logo=github)](https://github.com/RainCatStar-lit/Assosar-Sendelta_Extention/tree/assosar-AtheNoctua-A) [![支持 Chrome 和 Edge，Manifest V3](https://img.shields.io/badge/Chrome%20%2F%20Edge-MV3-2563EB?style=flat-square&logo=googlechrome&logoColor=white)](#安装预览版) [![MIT 许可证](https://img.shields.io/badge/License-MIT-15803D?style=flat-square)](LICENSE)
 
-Assosar 是面向校宝学生端的 Chrome / Edge 扩展，把课表、待交作业、成绩和常用入口放进一个工作台。项目仍在小范围内测，**不是学校官方产品，也不是浏览器商店发布版**。
+Assosar 是校宝学生端的非官方 Chrome / Edge 扩展，可集中查看课表、作业和成绩。项目仍在内测，未上架浏览器商店。[查看贡献者](#贡献者)
 
 **[试用最新 UI：flour1sh1ng 0.8.3-b2（ZIP）](https://codeload.github.com/RainCatStar-lit/Assosar-Sendelta_Extention/zip/refs/heads/assosar-flour1sh1ng-0.8.3-b2)** · [下载 AtheNoctua A（ZIP）](https://codeload.github.com/RainCatStar-lit/Assosar-Sendelta_Extention/zip/refs/heads/assosar-AtheNoctua-A) · [提交反馈](https://github.com/RainCatStar-lit/Assosar-Sendelta_Extention/issues/new) · [加入开发](#加入开发)
 
@@ -49,6 +49,11 @@ Assosar 是面向校宝学生端的 Chrome / Edge 扩展，把课表、待交作
 1. 阅读 [贡献指南](https://github.com/RainCatStar-lit/Assosar-Sendelta_Extention/blob/dev/CONTRIBUTING.md)，从 [`dev` 分支](https://github.com/RainCatStar-lit/Assosar-Sendelta_Extention/tree/dev) 建功能分支，PR 默认投向 `dev`。`main` 用于发布，两条贡献者预览分支独立于日常开发与正式发布。
 2. 一个 PR 尽量解决一个问题。说明用户能感知的变化、测试范围和结果；涉及界面时，欢迎附使用合成数据的截图。
 3. 新模块默认只读；改动学校写入、权限或数据外发前先开 Issue 讨论。开发资料可从[脱敏接口地图](https://github.com/RainCatStar-lit/Assosar-Sendelta_Extention/blob/dev/docs/api-map.md)和[模块清单](https://github.com/RainCatStar-lit/Assosar-Sendelta_Extention/blob/dev/docs/2.0-school-modules.md)开始看。
+
+## 贡献者
+
+- [AtheNoctua](https://github.com/AtheNoctua)：开发了 Assosar A 学习工作台，包括学习首页、课表周视图、成绩、考勤与资料库（[PR #4](https://github.com/RainCatStar-lit/Assosar-Sendelta_Extention/pull/4) · [A 版分支](https://github.com/RainCatStar-lit/Assosar-Sendelta_Extention/tree/assosar-AtheNoctua-A)）。
+- [flour1sh1ng](https://github.com/flour1sh1ng)：在 A 版基础上改进模块切换动效、主题与布局，以及首页时钟和字体设置；这些改进用于首轮公开内测候选 `0.8.3-b3`（[PR #5](https://github.com/RainCatStar-lit/Assosar-Sendelta_Extention/pull/5) · [PR #8](https://github.com/RainCatStar-lit/Assosar-Sendelta_Extention/pull/8)）。
 
 ## 许可与来源
 
