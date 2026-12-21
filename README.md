@@ -1,8 +1,14 @@
-# Assosar A  ·  0.8.3-b3
+# Assosar A · 0.8.3-b3｜第一轮公开内测
 
-适配 Sendelta 校宝学生端的独立内测版。基于 RaincatSky 的 Assosar 0.7.1-beta.1 改编，非学校、Apple 或原作者的官方发布。
+适配 Sendelta 校宝学生端的非官方 Chrome / Edge 扩展。第一轮内测开放给愿意反馈的用户，不是稳定版，也未上架浏览器商店。建议从首页、课表、主题和设置开始试用；**正式作业的上传、提交与结果查询请使用校宝原站**。
 
-> 本预览由贡献者 **AtheNoctua** 在 PR #4 中开发（fork：<https://github.com/AtheNoctua/Assosar-Sendelta_Extention>，PR：<https://github.com/RainCatStar-lit/Assosar-Sendelta_Extention/pull/4>）。维护者将快照同步到上游 `preview/assosar-a` 分支供共同查看，提交作者保留为原贡献者；后续更新以贡献者的 fork / PR 为准。
+**[GitHub Releases](https://github.com/RainCatStar-lit/Assosar-Sendelta_Extention/releases)** · [安装与回退](#安装与回退) · [提交反馈](https://github.com/RainCatStar-lit/Assosar-Sendelta_Extention/issues/new)
+
+发布后请在标记为 **Pre-release** 的 `v0.8.3-b3` 条目中选择 `assosar-0.8.3-b3.zip`，旁边的 `.zip.sha256` 可核对下载完整性。不要将 GitHub 自动生成的 `Source code` 压缩包当作内测安装包。
+
+**本轮重点：** [flour1sh1ng](https://github.com/flour1sh1ng) 在 [PR #5](https://github.com/RainCatStar-lit/Assosar-Sendelta_Extention/pull/5) 和 [PR #8](https://github.com/RainCatStar-lit/Assosar-Sendelta_Extention/pull/8) 中优化了模块切换动效、浅色主题和壁纸下的显示，并改进课表、首页时钟与设置。b3 进一步加入字重调节，改善「打开校宝原页」的兼容性，并减少作业核对误报。项目保留系统「减少动态效果」支持；欢迎反馈切换掉帧、闪烁或浅色／深色对比度问题。
+
+**贡献来源：** A 版由 **AtheNoctua** 在 [PR #4](https://github.com/RainCatStar-lit/Assosar-Sendelta_Extention/pull/4) 中开发，原版保存在 [`assosar-AtheNoctua-A`](https://github.com/RainCatStar-lit/Assosar-Sendelta_Extention/tree/assosar-AtheNoctua-A)。本轮内测采用 **flour1sh1ng** 在 A 版基础上的改进，沿用现有预览分支名 `assosar-flour1sh1ng-0.8.3-b2`；安装版本以扩展管理页显示的 `0.8.3-b3` 为准。
 
 ## 界面预览
 
@@ -14,13 +20,15 @@
 
 ![深色主题首页](docs/updates/0.8.3-b2/home-clock-dark.png)
 
-以上 0.8.3-b2 更新示意图使用合成示例数据在本机隔离预览中生成，不包含真实账号信息。早期界面预览由 `tests/edition-browser.mjs` 在隔离的浏览器中生成。运行 `node scripts/preview-refraction.mjs` 后，用 Edge 或 Chrome 打开 `evidence/edition/refraction.html`，可以拖动背景对比开启和关闭折射时的效果。
+[![0.8.3-b3：设置中的字号与字重滑杆](docs/updates/0.8.3-b3/settings-font-weight.png)](docs/updates/0.8.3-b3/settings-font-weight.png)
+
+以上为 b2 / b3 的合成数据截图，不包含真实账号信息。运行 `node scripts/preview-refraction.mjs` 后，用 Edge 或 Chrome 打开 `evidence/edition/refraction.html`，可以拖动背景对比开启和关闭折射时的效果。
 
 ## 0.8.3-b3 更新
 
 - 「设置 → 字体」新增「字重」滑杆（400–700，默认 500）；正文字重默认提升为 500，并移除会削弱笔画锐度的字体平滑设置，说明文字与列表文字跟随该设置。使用思源宋体、文楷等偏细字体时，可直接调到「较粗」或「加粗」。
-- 修复提交核对时忽略答案首尾空白与换行差异，避免校宝实际内容一致却提示「未提交 / 不一致」的误报；附件仍按名称、类型与地址严格比对。
-- 原生链接（如「打开校宝原页」）不再附带 `?assosarNative=1` 查询参数，改用 URL hash 传递接管标记，避免校宝 WAF 误拦截。
+- 作业核对忽略答案首尾空白与换行差异，减少学校内容一致却提示「未提交 / 不一致」的误报；附件仍按名称、类型与地址严格比对。内测期间应以校宝原站结果为准。
+- 改善「打开校宝原页」等原生链接的兼容性。
 
 ## 0.8.3-b2 更新
 
@@ -34,14 +42,14 @@
 - 课表周视图改用按实际时间比例的时间轴，相邻的同一课程合并展示，首尾无课的日期列自动收起，当前时间线按真实时间定位。
 - 「设置 → 外观」新增圆角调节（0–40px）；拖动时在滑杆下方显示预览方框，停止操作 3 秒后自动收起。预览使用 2px 反色边框，适配浅色、深色和壁纸背景。
 
-## 安装
+## 安装与回退
 
-1. 把整个 ZIP 解压到固定目录。保留旧版目录，先在扩展管理页停用旧 Assosar 和同类油猴脚本，避免两套界面重叠。不必卸载。
+1. 把内测 ZIP 完整解压到固定目录，建议使用独立浏览器配置。保留旧版目录和数据；如果在同一配置中安装，先在扩展管理页停用旧 Assosar 和同类脚本，避免两套界面重叠，不必卸载。
 2. 在 Edge 打开 `edge://extensions`，或在 Chrome 打开 `chrome://extensions`。开启开发者模式，点「加载已解压的扩展程序」，选择解压目录内的 **extension** 文件夹。里面应直接能看到 manifest.json。
 3. 用同一个浏览器配置文件正常登录 [校宝学生端](https://sendeltastudent.schoolis.cn/Home#!/task/list)，刷新任务页。也可以点扩展图标独立打开。每次只打开一个工作台。如果提示其他标签占用，关闭另一个工作台所在的标签，再点「重新连接」。
 4. 侧栏「退出接管」或 Esc 可返回原站。「打开校宝原页」会在单独标签打开当前模块的原版。停用 A、重新启用旧版、刷新页面即可切回。
 
-**不同安装目录对应不同的扩展身份。** 旧版本地的草稿、上传队列、提交防重记录不会自动迁移。如果旧版仍有待核实的提交，请先在原版校宝核对，不要跨版本重复提交。以后升级 A 请保留安装目录和浏览器配置文件。
+**不同安装目录可能使用不同的扩展 ID。** 旧版的本地草稿、上传队列和提交防重记录不会自动迁移。如果旧版仍有待核实的提交，请先在原版校宝核对，不要跨版本重复提交。需要回退时，可按上面的步骤切回原安装，也可从 [main 的版本说明](https://github.com/RainCatStar-lit/Assosar-Sendelta_Extention/blob/main/README.md) 获取 `0.7.1-beta.1` 安装包。
 
 ## 先试这几项
 
@@ -56,9 +64,10 @@
 - 资料库按需读取作业附件、老师分享及个人云盘。支持筛选、收藏、最近打开、选择下载和图片／PDF 预览。预览受浏览器、跨域与链接有效期限制。批量下载按科目归档，实际完成情况看浏览器下载记录。云盘样本缺少非空列表，遇到无法识别的结构请使用「校宝资料库」。
 - 考试、测评和问卷使用原站。课表、成绩、考勤和云盘为只读。校宝接口如有调整或权限差异，请用原页确认。
 
-## 已知待打磨
+## 已知限制与反馈
 
-- 页面滚动与列表翻页目前缺少过渡动画，切换观感偏直接；这部分交互细节后续再打磨。
+- 模块切换已有过渡，页面滚动与列表翻页并不都带动画。开启系统「减少动态效果」时，界面会停用过渡动画；这属于预期行为。
+- 欢迎在 [Issues](https://github.com/RainCatStar-lit/Assosar-Sendelta_Extention/issues) 反馈卡顿、闪烁、窄屏错位、文字看不清或课表差异。请带上 `0.8.3-b3`、浏览器版本、主题、系统动效设置和复现步骤。截图或录屏请使用合成数据或遮盖个人信息。
 
 ## 提醒与隐私
 
@@ -70,7 +79,7 @@
 
 ## 验证范围
 
-在隔离的 Edge 配置中加载了已解压扩展，使用拦截的模拟校宝数据验证桌面版和窄屏界面。未用真实账号核验新接口或向学校实际上传、提交，也未调用收费 API。Chrome 和真实手机未单独验证。旧版提交路径的适用范围、附件限制和异常处理见 extension/README.md。
+本轮候选的自动化测试结果为 **427 项通过、0 项失败**，扩展 ZIP 可构建。[PR #5](https://github.com/RainCatStar-lit/Assosar-Sendelta_Extention/pull/5) 和 [PR #8](https://github.com/RainCatStar-lit/Assosar-Sendelta_Extention/pull/8) 另记录了贡献者报告的合成数据浏览器检查，包括桌面与窄屏课表、外观设置和字重预览。**尚无真实校宝账号的端到端验收结论**，不把 Chrome／Edge 的安装说明视为所有设备或学校环境均已验证。附件限制、作业核对与异常处理见 [扩展使用说明](extension/README.md)。
 
 ## 协作开发入口
 
