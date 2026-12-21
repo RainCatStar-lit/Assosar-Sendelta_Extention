@@ -261,7 +261,11 @@ export async function submitAssignment(payload, diagnostic) {
 }
 
 export function submissionMatches(snapshot, payload) {
-  if (![3, 4, 5].includes(snapshot.state) || snapshot.remark.replace(/\r\n/g, '\n') !== payload.remark.replace(/\r\n/g, '\n')) return false;
+  // The school trims outer whitespace (e.g. a trailing newline left in the
+  // textarea) and may normalize line endings. Compare the visible answer text
+  // without treating those presentation-only differences as a mismatch.
+  const answer = value => value.replace(/\r\n?/g, '\n').trim();
+  if (![3, 4, 5].includes(snapshot.state) || answer(snapshot.remark) !== answer(payload.remark)) return false;
   const expected = payload.learningTaskStudentDocuments;
   if (snapshot.documents.length !== expected.length) return false;
   const remaining = [...snapshot.documents];

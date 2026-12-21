@@ -11,9 +11,12 @@ import { SITE } from '../extension/school.mjs';
 test('All native portal links keep route hashes, paths and opt out of takeover',()=>{
  for(const m of MODULES.filter(m=>m.externalUrl)){
    const before=new URL(m.externalUrl),after=new URL(schoolURL(m.externalUrl));
-   assert.equal(before.hash,after.hash);assert.equal(before.pathname,after.pathname);
-   if(before.origin===SITE)assert.equal(after.searchParams.get('assosarNative'),'1');
-   else assert.equal(after.href,before.href);
+   assert.equal(before.pathname,after.pathname);
+   if(before.origin===SITE){
+    assert.equal(after.search,'');
+    const hashQuery=after.hash.includes('?')?after.hash.slice(after.hash.indexOf('?')+1):after.hash.replace(/^#/,'');
+    assert.equal(new URLSearchParams(hashQuery).get('assosarNative'),'1');
+   }else assert.equal(after.href,before.href);
  }
 });
 test('Home layout cannot lose the final widget or import non-registered widgets',()=>{

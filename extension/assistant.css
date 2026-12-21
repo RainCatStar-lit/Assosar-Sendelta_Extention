@@ -15,7 +15,7 @@
 }
 .study-grid .plan-task:hover { color: var(--blue); background: transparent; }
 .study-grid .plan-task strong { display: block; font-size:calc(15px * var(--ui-font-scale, 1)); font-weight: 600; overflow-wrap: anywhere; }
-.study-grid .plan-task small { display: block; font-size:calc(12px * var(--ui-font-scale, 1)); font-weight: 400; margin-top: 4px; }
+.study-grid .plan-task small { display: block; font-size:calc(12px * var(--ui-font-scale, 1)); font-weight: var(--ui-font-weight, 500); margin-top: 4px; }
 .study-grid .plan-task svg { color: var(--muted); }
 .study-grid .plan-time { font-variant-numeric: tabular-nums; color: var(--blue); max-width: 85px; }
 .study-grid .plan-time strong { font-size:calc(16px * var(--ui-font-scale, 1)); letter-spacing: -.025em; }
@@ -31,7 +31,7 @@
   width: 100%; margin: 0; border: none; padding: 9px 0; font-size:calc(13px * var(--ui-font-scale, 1));
 }
 .study-grid .plan-other span { overflow-wrap: anywhere; }
-.study-grid .plan-other small { font-weight: 400; text-align: right; flex: 0 0 42%; }
+.study-grid .plan-other small { font-weight: var(--ui-font-weight, 500); text-align: right; flex: 0 0 42%; }
 .study-grid .study-replan { margin-top: 10px; color: var(--blue); }
 .study-grid .study-source { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; }
 .study-grid .study-source > :first-child { width: 100%; text-overflow: ellipsis; }

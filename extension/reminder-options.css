@@ -8,7 +8,7 @@
 .notice-options label.notice-row,
 .notice-options .notice-deadlines { border-top: 1px solid var(--line); cursor: pointer; }
 .notice-options .notice-deadlines { padding: 13px 0; cursor: default; }
-.notice-options .notice-caption { display: block; margin: 3px 0 0; font-size:calc(12px * var(--ui-font-scale, 1)); color: var(--muted); font-weight: 400; }
+.notice-options .notice-caption { display: block; margin: 3px 0 0; font-size:calc(12px * var(--ui-font-scale, 1)); color: var(--muted); font-weight: var(--ui-font-weight, 500); }
 .notice-options > p[role="status"] { margin-bottom: 14px; }
 .notice-options .notice-row > span { min-width: 0; overflow-wrap: anywhere; }
 .notice-options strong { font-size:calc(14px * var(--ui-font-scale, 1)); font-weight: 550; }

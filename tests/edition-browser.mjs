@@ -198,7 +198,7 @@ try{
  assert.equal(await f.locator('#page-heading').innerText(),'课表');
  await f.locator('#panel-close').click();
  await host.waitForFunction(()=>!document.body.inert);
- await host.goto(portal+'/Home?assosarNative=1#!/schedule');
+  await host.goto(portal+'/Home#!/schedule?assosarNative=1');
  await host.waitForTimeout(200);assert.equal(host.frames().some(f=>f.url().includes('#takeover')),false);
  assert.deepEqual(errors,[]);assert.deepEqual(unknown,[]);
  console.log('Installed extension checks passed. Intercepted requests:',requests.length);

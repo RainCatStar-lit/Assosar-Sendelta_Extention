@@ -1,5 +1,5 @@
 import {
-  MODULES, SKINS, FONT_PRESETS, FONT_SIZE_MIN, FONT_SIZE_MAX, FONT_SIZE_DEFAULT, BUILTIN_WALLPAPERS, normalizePrefs, normalizeFont, fontFamily, loadPrefs, savePrefs, defaultPrefs, orderedModules,
+  MODULES, SKINS, FONT_PRESETS, FONT_SIZE_MIN, FONT_SIZE_MAX, FONT_SIZE_DEFAULT, FONT_WEIGHT_MIN, FONT_WEIGHT_MAX, FONT_WEIGHT_DEFAULT, BUILTIN_WALLPAPERS, normalizePrefs, normalizeFont, fontFamily, loadPrefs, savePrefs, defaultPrefs, orderedModules,
   visibleModules, toggleModule, moveModule
 } from './features.mjs';
 
@@ -89,6 +89,11 @@ function applyFontSize() {
   document.documentElement.style.setProperty('--ui-font-scale', String(size / FONT_SIZE_DEFAULT));
 }
 
+function applyFontWeight() {
+  const weight = Number.isFinite(prefs.fontWeight) ? prefs.fontWeight : FONT_WEIGHT_DEFAULT;
+  document.body.style.setProperty('--ui-font-weight', String(weight));
+}
+
 function applySkin() {
   if (document.body?.dataset) {
     if (prefs.skin === 'system') delete document.body.dataset.skin;
@@ -97,6 +102,7 @@ function applySkin() {
   applyRadius();
   applyFont();
   applyFontSize();
+  applyFontWeight();
   applyScrim();
 }
 
@@ -224,7 +230,28 @@ function customize(root, ctx, repaint){
     applyFontSize();savePrefs(prefs);paintFontSize();
   };
   paintFontSize();sizeLabel.append(sizeRange,sizeValue);sizeBox.append(sizeLabel);
-  fontBox.append(fontPresets,fontRow,el('p','muted','点击上面预设即时预览；也可填写本机已安装的字体名称，多个候选字体用英文逗号分隔，留空使用系统默认字体。'),fontList,sizeBox);
+  const weightBox=el('div','range-options font-weight-options');
+  const weightLabel=el('label','字重'),weightRange=el('input'),weightValue=el('output');
+  weightRange.type='range';weightRange.min=String(FONT_WEIGHT_MIN);weightRange.max=String(FONT_WEIGHT_MAX);weightRange.step=50;
+  weightRange.value=String(Number.isFinite(prefs.fontWeight)?prefs.fontWeight:FONT_WEIGHT_DEFAULT);
+  weightRange.setAttribute('aria-label','字重');
+  function weightName(weight){
+    if(weight<=450)return '标准';
+    if(weight<=550)return '适中';
+    if(weight<=650)return '较粗';
+    return '加粗';
+  }
+  function paintFontWeight(){
+    weightValue.textContent=weightName(prefs.fontWeight)+' '+prefs.fontWeight;
+    weightRange.setAttribute('aria-valuetext',weightValue.textContent);
+    weightRange.style.setProperty('--filled',((prefs.fontWeight-FONT_WEIGHT_MIN)*100/(FONT_WEIGHT_MAX-FONT_WEIGHT_MIN))+'%');
+  }
+  weightRange.oninput=()=>{
+    prefs.fontWeight=Math.min(FONT_WEIGHT_MAX,Math.max(FONT_WEIGHT_MIN,Math.round(Number(weightRange.value)/50)*50));
+    applyFontWeight();savePrefs(prefs);paintFontWeight();
+  };
+  paintFontWeight();weightLabel.append(weightRange,weightValue);weightBox.append(weightLabel);
+  fontBox.append(fontPresets,fontRow,el('p','muted','点击上面预设即时预览；也可填写本机已安装的字体名称，多个候选字体用英文逗号分隔，留空使用系统默认字体。'),fontList,sizeBox,weightBox,el('p','muted','部分字体只有常规和加粗两档；如果文字仍然偏细，可以把字重调到「较粗」或「加粗」。'));
   const file=el('input');file.type='file';file.accept='image/png,image/jpeg,image/webp';file.hidden=true;
   const bg=el('div','a-flex bg-actions'),bgBox=el('div','background-options'),bgPresets=el('div','bg-presets'),sliders=el('div','range-options glass-options');
   const bgCards=BUILTIN_WALLPAPERS.map(item=>{

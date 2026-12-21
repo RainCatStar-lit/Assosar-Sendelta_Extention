@@ -41,8 +41,17 @@
   const workspace = chrome.runtime.getURL('workspace.html');
   const extensionOrigin = `chrome-extension://${chrome.runtime.id}`;
 
-  // A link from the extension must stay on the original site, including on reload.
-  const original = new URL(location.href).searchParams.get('assosarNative') === '1';
+  // Keep the native-page flag inside the fragment so no custom query parameter
+  // is sent to the school WAF. sessionStorage keeps it across reloads in this tab.
+  const hash=location.hash.replace(/^#/,'');
+  const hashQuery=hash.includes('?')?hash.slice(hash.indexOf('?')+1):hash;
+  const native=hashQuery.startsWith('!')?false:new URLSearchParams(hashQuery).get('assosarNative')==='1';
+  try{
+    if(native)sessionStorage.setItem('assosarNative','1');
+    var original=native||sessionStorage.getItem('assosarNative')==='1';
+  }catch{
+    var original=false;
+  }
   let frameReady = false;
   function syncView() {
     if (!frameReady) return;
