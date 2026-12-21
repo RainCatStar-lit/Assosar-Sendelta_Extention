@@ -214,8 +214,11 @@ try{
  assert.equal(await f.locator('#page-heading').innerText(),'课表');
  await f.locator('#panel-close').click();
  await host.waitForFunction(()=>!document.body.inert);
-  await host.goto(portal+'/Home#!/schedule?assosarNative=1');
- await host.waitForTimeout(200);assert.equal(host.frames().some(f=>f.url().includes('#takeover')),false);
+  const native=await ctx.newPage();
+  await native.goto(portal+'/Home#!/schedule?assosarNative=1');
+ await native.waitForFunction(()=>sessionStorage.getItem('assosarNative')==='1');
+  assert.equal(await native.evaluate(()=>document.body.inert),false);
+  assert.equal(native.frames().some(f=>f.url().includes('#takeover')),false);
  assert.deepEqual(errors,[]);assert.deepEqual(unknown,[]);
  console.log('Installed extension checks passed. Intercepted requests:',requests.length);
  await writeFile(join(out,'edition.json'),JSON.stringify({realUnpackedExtension:true,syntheticData:true,requests:requests.length,errors,unknown},null,2));
