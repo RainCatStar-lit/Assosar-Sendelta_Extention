@@ -10,7 +10,7 @@ export const EXTENSION_FILES = Object.freeze([
   'workspace.css', 'controls.css', 'controls.mjs', 'refraction.mjs', 'wallpaper-tone.mjs', 'workspace.mjs', 'features.mjs', 'shell.mjs', 'school.mjs', 'storage.mjs',
   'attachments.mjs', 'uploads.mjs', 'submissions.mjs', 'reminders.mjs',
   'icon-16.png','icon-32.png','icon-48.png','icon-128.png',
-  'mark.svg','morning.svg','twilight.svg','wallpaper-yuxia.jpg','wallpaper-yuxia-thumb.jpg','ui.mjs','dashboard.mjs','library.mjs','assistant.mjs','assistant.css',
+  'mark.svg','morning.svg','twilight.svg','ui.mjs','dashboard.mjs','library.mjs','assistant.mjs','assistant.css',
   'assignment.mjs','assignment.css','academic.mjs','academic.css','reminder-options.mjs','reminder-options.css',
   'README.md', 'NOTICE.md'
 ]);
@@ -72,7 +72,8 @@ export async function buildBeta(root) {
     ...EXTENSION_FILES.map(name => [`extension/${name}`, `extension/${name}`]),
     ['LICENSE', 'LICENSE'],
     ['docs/INTERNAL_BETA.md', 'docs/INTERNAL_BETA.md'],
-    ['docs/INTERNAL_BETA.md', 'START-HERE.md']
+    ['docs/QUICK_START.md', 'README.md'],
+    ['docs/QUICK_START.md', 'START-HERE.md']
   ];
   const entries = [];
   for (const [source, name] of mappings) entries.push({ name, bytes: await load(source) });

@@ -92,7 +92,7 @@ body :is(
     var(--surface);
   background-origin:border-box;
   backdrop-filter:var(--lens-blur);
-  &[data-optics] {
+  &[data-optics]:where(:not(body[data-flat] *)) {
     --optical-softness:blur(.85px) saturate(128%) brightness(1.04);
     backdrop-filter:var(--rim-filter) var(--optical-softness);
     body[data-no-refraction] & { backdrop-filter:var(--optical-softness) }
@@ -128,6 +128,138 @@ body :is(
       background-color:var(--lens-accent);--glint:#e4f8ff3d;
     }
   }
+}
+/* Flat alternative: solid controls without gloss, blur or lens shine. */
+body[data-flat] {
+  --lens-fill:var(--card);
+  --lens-hover:var(--soft);
+  --lens-rim:var(--line);
+  --lens-peak:transparent;
+  --lens-base:transparent;
+  --lens-shadow:transparent;
+  --lens-highlight:transparent;
+  --lens-shade:transparent;
+  --lens-blur:none;
+  --lens-layer:var(--card);
+}
+body[data-flat] :is(
+  #sidebar #find, #sidebar .nav-item:is(:hover,[aria-current=page],[aria-pressed=true]),
+  .round, .a-next .a-more, .a-next .a-countdown,
+  .view-settings button:not(.bg-preset), .disconnected button, #preview button,
+  #shell-view-assignments button:not(.task-row), :where(#shell-view-assignments #search),
+  .view-cloud button:not(.file-title), .study-grid button:not(.plan-task,.plan-other,.study-limits button),
+  .ac-root button:not(.ac-chip,.ac-date,.ac-att-row,.ac-link),
+  select, input:is([type=search],[type=time],[type=password],[type=number]):not(#query),
+  textarea,.notice-chips input + span
+) {
+  --surface:var(--card);
+  --glint:transparent;
+  --edge:var(--line);
+  border-color:var(--line);
+  background:var(--card);
+  backdrop-filter:none;
+  box-shadow:none;
+}
+body[data-flat] :is(
+  #sidebar #find, #sidebar .nav-item:is(:hover,[aria-current=page],[aria-pressed=true]),
+  .round, .a-next .a-more, .a-next .a-countdown,
+  .view-settings button:not(.bg-preset), .disconnected button, #preview button,
+  #shell-view-assignments button:not(.task-row), :where(#shell-view-assignments #search),
+  .view-cloud button:not(.file-title), .study-grid button:not(.plan-task,.plan-other,.study-limits button),
+  .ac-root button:not(.ac-chip,.ac-date,.ac-att-row,.ac-link),
+  select, input:is([type=search],[type=time],[type=password],[type=number]):not(#query),
+  textarea,.notice-chips input + span
+):is(.primary,.chip[aria-pressed=true],.notice-chips input:checked + span) {
+  --surface:var(--lens-accent);
+  --edge:var(--lens-accent);
+  background:var(--lens-accent);
+  border-color:transparent;
+  color:#fff;
+  text-shadow:none;
+}
+body[data-flat] :is(
+  #sidebar #find, #sidebar .nav-item:is(:hover,[aria-current=page],[aria-pressed=true]),
+  .round, .a-next .a-more, .a-next .a-countdown,
+  .view-settings button:not(.bg-preset), .disconnected button, #preview button,
+  #shell-view-assignments button:not(.task-row), :where(#shell-view-assignments #search),
+  .view-cloud button:not(.file-title), .study-grid button:not(.plan-task,.plan-other,.study-limits button),
+  .ac-root button:not(.ac-chip,.ac-date,.ac-att-row,.ac-link),
+  select, input:is([type=search],[type=time],[type=password],[type=number]):not(#query),
+  textarea,.notice-chips input + span
+):is(.round,.task-actions button)[aria-pressed=true] {
+  --surface:color-mix(in srgb,var(--blue) 20%,var(--card));
+  --edge:color-mix(in srgb,var(--blue) 36%,var(--card));
+  background:color-mix(in srgb,var(--blue) 20%,var(--card));
+  border-color:color-mix(in srgb,var(--blue) 36%,var(--card));
+  color:var(--ink);
+}
+body[data-flat] #sidebar .nav-item[aria-current=page],
+body[data-flat] #sidebar .nav-item[aria-pressed=true] {
+  background:color-mix(in srgb,var(--blue) 18%,var(--card));
+  color:var(--blue);
+  box-shadow:none;
+}
+body[data-flat] :is(#spotlight,#preview,#toast) {
+  background:var(--card);
+  backdrop-filter:none;
+  box-shadow:0 12px 32px #08153224;
+}
+body[data-flat] :is(#spotlight .result:hover,#spotlight .result.selected) { background:var(--soft) }
+body[data-flat] .notice-options .notice-row > .notice-toggle {
+  backdrop-filter:none;
+  background:color-mix(in srgb,var(--ink) 16%,var(--card));
+  box-shadow:inset 0 0 0 1px var(--line);
+}
+body[data-flat] .notice-options .notice-row > .notice-toggle:checked { background-color:var(--lens-accent) }
+body[data-flat] .notice-options .notice-row > .notice-toggle::before {
+  background:#fff;
+  box-shadow:0 1px 3px #0c183446;
+}
+body[data-flat] .range-options input::-webkit-slider-runnable-track { box-shadow:none }
+body[data-flat] .range-options input::-webkit-slider-thumb {
+  background:#fff;
+  box-shadow:0 0 0 1px var(--line);
+}
+@media (hover:hover) {
+  body[data-flat] :is(
+    #sidebar #find, #sidebar .nav-item:is(:hover,[aria-current=page],[aria-pressed=true]),
+    .round, .a-next .a-more, .a-next .a-countdown,
+    .view-settings button:not(.bg-preset), .disconnected button, #preview button,
+    #shell-view-assignments button:not(.task-row), :where(#shell-view-assignments #search),
+    .view-cloud button:not(.file-title), .study-grid button:not(.plan-task,.plan-other,.study-limits button),
+    .ac-root button:not(.ac-chip,.ac-date,.ac-att-row,.ac-link),
+    select, input:is([type=search],[type=time],[type=password],[type=number]):not(#query),
+    textarea,.notice-chips input + span
+  ):hover:not(:disabled) { background-color:var(--soft) }
+  body[data-flat] :is(
+    #sidebar #find, #sidebar .nav-item:is(:hover,[aria-current=page],[aria-pressed=true]),
+    .round, .a-next .a-more, .a-next .a-countdown,
+    .view-settings button:not(.bg-preset), .disconnected button, #preview button,
+    #shell-view-assignments button:not(.task-row), :where(#shell-view-assignments #search),
+    .view-cloud button:not(.file-title), .study-grid button:not(.plan-task,.plan-other,.study-limits button),
+    .ac-root button:not(.ac-chip,.ac-date,.ac-att-row,.ac-link),
+    select, input:is([type=search],[type=time],[type=password],[type=number]):not(#query),
+    textarea,.notice-chips input + span
+  ):is(.primary,.chip[aria-pressed=true],.notice-chips input:checked + span):hover:not(:disabled) {
+    background-color:color-mix(in srgb,var(--lens-accent) 88%,#000);
+  }
+  body[data-flat] :is(
+    #sidebar #find, #sidebar .nav-item:is(:hover,[aria-current=page],[aria-pressed=true]),
+    .round, .a-next .a-more, .a-next .a-countdown,
+    .view-settings button:not(.bg-preset), .disconnected button, #preview button,
+    #shell-view-assignments button:not(.task-row), :where(#shell-view-assignments #search),
+    .view-cloud button:not(.file-title), .study-grid button:not(.plan-task,.plan-other,.study-limits button),
+    .ac-root button:not(.ac-chip,.ac-date,.ac-att-row,.ac-link),
+    select, input:is([type=search],[type=time],[type=password],[type=number]):not(#query),
+    textarea,.notice-chips input + span
+  ):is(.round,.task-actions button)[aria-pressed=true]:hover:not(:disabled) {
+    background-color:color-mix(in srgb,var(--blue) 26%,var(--card));
+  }
+body[data-flat] #sidebar #shell-nav .nav-item[aria-current=page]:hover,
+body[data-flat] #sidebar #shell-nav .nav-item[aria-pressed=true]:hover,
+body[data-flat] #sidebar .side-end .nav-item[aria-pressed=true]:hover {
+  background-color:color-mix(in srgb,var(--blue) 22%,var(--card));
+}
 }
 #shell-view-assignments .task-search { position:relative }
 #shell-view-assignments .task-search svg {
@@ -169,7 +301,7 @@ body :is(#spotlight,#preview,#toast),body #alert-bar {
 body #alert-bar { color:var(--orange) }
 body dialog::backdrop,body #scrim { background:#13223824;backdrop-filter:blur(4px) }
 body #spotlight { border-radius:var(--ui-radius);padding:10px }
-body:not([data-no-refraction]) #spotlight[data-optics] {
+body:not([data-no-refraction]):where(:not([data-flat])) #spotlight[data-optics] {
   backdrop-filter:var(--rim-filter) saturate(150%);
 }
 #spotlight .spot-head {

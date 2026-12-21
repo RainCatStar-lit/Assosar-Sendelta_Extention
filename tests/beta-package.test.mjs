@@ -47,12 +47,15 @@ test('beta package takes only whitelisted files and verifies release and file ch
   for (const name of EXTENSION_FILES) await writeFile(path.join(root, 'extension', name), name === 'manifest.json' ? JSON.stringify({ manifest_version: 3, name: 'Synthetic fixture', version: '0.6.0', version_name: '0.6.0-beta.1' }) : `synthetic ${name}`);
   await writeFile(path.join(root, 'LICENSE'), 'synthetic license');
   await writeFile(path.join(root, 'docs/INTERNAL_BETA.md'), 'synthetic beta instructions');
+  await writeFile(path.join(root, 'docs/QUICK_START.md'), 'synthetic quick installation guide');
   await writeFile(path.join(root, 'extension/secret.har'), 'synthetic private exclusion canary');
   await writeFile(path.join(root, 'credentials.txt'), 'synthetic private exclusion canary');
   const result = await buildBeta(root), zip = await readFile(result.zip), entries = unpack(zip);
-  assert.equal(result.files, EXTENSION_FILES.length + 5);
-  assert.equal(entries.size, EXTENSION_FILES.length + 5);
-  assert.deepEqual([...entries.keys()], [...EXTENSION_FILES.map(name => `extension/${name}`), 'LICENSE', 'docs/INTERNAL_BETA.md', 'START-HERE.md', 'RELEASE.json', 'SHA256SUMS.txt']);
+  assert.deepEqual([...entries.keys()], [...EXTENSION_FILES.map(name => `extension/${name}`), 'LICENSE', 'docs/INTERNAL_BETA.md', 'README.md', 'START-HERE.md', 'RELEASE.json', 'SHA256SUMS.txt']);
+  assert.equal(result.files, entries.size);
+  assert.equal(entries.get('README.md').toString('utf8'), 'synthetic quick installation guide');
+  assert.deepEqual(entries.get('START-HERE.md'), entries.get('README.md'));
+  assert.ok(![...entries.keys()].some(file => /^extension\/wallpaper-.*\.(?:png|jpe?g|webp)$/i.test(file)));
   assert.ok(!zip.includes(Buffer.from('private exclusion canary')));
   const release = JSON.parse(entries.get('RELEASE.json'));
   assert.equal(release.version, '0.6.0-beta.1');
@@ -75,6 +78,7 @@ test('beta package accepts the b-series version label', async () => {
   for (const name of EXTENSION_FILES) await writeFile(path.join(root, 'extension', name), name === 'manifest.json' ? JSON.stringify({ manifest_version: 3, name: 'Synthetic fixture', version: '0.8.3', version_name: '0.8.3-b1' }) : `synthetic ${name}`);
   await writeFile(path.join(root, 'LICENSE'), 'synthetic license');
   await writeFile(path.join(root, 'docs/INTERNAL_BETA.md'), 'synthetic beta instructions');
+  await writeFile(path.join(root, 'docs/QUICK_START.md'), 'synthetic quick installation guide');
   const result = await buildBeta(root);
   assert.equal(result.version, '0.8.3-b1');
   assert.equal(path.basename(result.zip), 'assosar-0.8.3-b1.zip');

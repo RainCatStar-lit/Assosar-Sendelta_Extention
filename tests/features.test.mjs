@@ -184,17 +184,29 @@ test('interface font weight defaults to medium, clamps and snaps to 50s', () => 
   assert.equal(loadPrefs(store).fontWeight,600);
 });
 
-test('built-in wallpapers validate and persist independently from local uploads', () => {
+test('unavailable built-in wallpapers clear on load without dropping other preferences', () => {
   const store=memoryStorage();
-  assert.ok(BUILTIN_WALLPAPERS.some(item=>item.id==='yuxiachengqi'&&item.name==='余霞成绮'));
+  assert.deepEqual(BUILTIN_WALLPAPERS,[]);
   assert.equal(defaultPrefs().background.builtin,'');
-  assert.equal(normalizePrefs({}).background.builtin,'');
-  assert.equal(normalizePrefs({background:{builtin:'yuxiachengqi'}}).background.builtin,'yuxiachengqi');
-  assert.equal(normalizePrefs({background:{builtin:'../../x'}}).background.builtin,'');
-  assert.equal(normalizePrefs({background:{builtin:'yuxiachengqi',glass:0}}).background.glass,0);
+  for(const builtin of ['yuxiachengqi','himalaya','../../x']){
+    const normalized=normalizePrefs({background:{builtin,glass:0}});
+    assert.equal(normalized.background.builtin,'');
+    assert.equal(normalized.background.glass,0);
+  }
   const prefs=defaultPrefs();prefs.background.builtin='yuxiachengqi';prefs.background.glass=0;
+  store.setItem(STORAGE_KEY,JSON.stringify(prefs));
+  assert.equal(loadPrefs(store).background.builtin,'');
+  assert.equal(loadPrefs(store).background.glass,0);
+});
+
+test('flat buttons preference defaults off, normalizes strictly and persists', () => {
+  const store=memoryStorage();
+  assert.equal(defaultPrefs().flat,false);
+  assert.equal(normalizePrefs({}).flat,false);
+  assert.equal(normalizePrefs({flat:true}).flat,true);
+  assert.equal(normalizePrefs({flat:'true'}).flat,false);
+  assert.equal(normalizePrefs({flat:1}).flat,false);
+  const prefs=defaultPrefs();prefs.flat=true;
   savePrefs(prefs,store);
-  const loaded=loadPrefs(store);
-  assert.equal(loaded.background.builtin,'yuxiachengqi');
-  assert.equal(loaded.background.glass,0);
+  assert.equal(loadPrefs(store).flat,true);
 });
