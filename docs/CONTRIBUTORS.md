@@ -6,11 +6,11 @@
 
 ### [RainCatStar-lit](https://github.com/RainCatStar-lit)
 
-发起 Assosar 项目，探索批量抓取作业附件的功能，并绘制了[脱敏 API 地图](https://github.com/RainCatStar-lit/Assosar-Sendelta_Extention/blob/dev/docs/api-map.md)。
+发起 Assosar 项目，探索批量抓取作业附件和课表获取等功能，发布演示版本 `0.7.3` 并绘制了[脱敏 API 地图](https://github.com/RainCatStar-lit/Assosar-Sendelta_Extention/blob/dev/docs/api-map.md)。
 
 ### [AtheNoctua](https://github.com/AtheNoctua)
 
-开发了 Assosar A 学习工作台，包括学习首页、课表周视图、作业、成绩、考勤和资料库。原版保留在 `assosar-AtheNoctua-A`，预览版本为 `0.8.3-a.1`。
+开发了 Assosar A 学习工作台的主要界面，包括学习首页、课表周视图、作业、成绩、考勤和资料库。原版保留在 `assosar-AtheNoctua-A`，预览版本为 `0.8.3-a.1`。
 
 [PR #4：Assosar A](https://github.com/RainCatStar-lit/Assosar-Sendelta_Extention/pull/4) · [A 版分支](https://github.com/RainCatStar-lit/Assosar-Sendelta_Extention/tree/assosar-AtheNoctua-A)
 
@@ -18,7 +18,7 @@
 
 在 Assosar A 基础上改进模块切换动效、浅色主题、窄屏课表，加入首页时钟并完善外观设置。`0.8.3-b3` 增加字重调节，改善返回校宝原页的兼容性，并减少空白和换行差异造成的作业核对误报。
 
-首轮公开内测也纳入了 flour1sh1ng 在 [PR #12](https://github.com/RainCatStar-lit/Assosar-Sendelta_Extention/pull/12) 中提供的扁平化按钮与对比度调整。
+首轮公开内测纳入了 flour1sh1ng 在 [PR #12](https://github.com/RainCatStar-lit/Assosar-Sendelta_Extention/pull/12) 中提供的扁平化按钮与对比度调整。
 
 [PR #5：视觉与动效改进](https://github.com/RainCatStar-lit/Assosar-Sendelta_Extention/pull/5) · [PR #8：b3 更新](https://github.com/RainCatStar-lit/Assosar-Sendelta_Extention/pull/8)
 
