@@ -176,6 +176,8 @@ body[data-skin=midnight] .a-next .a-clock{color:#eaf4ff;text-shadow:0 2px 12px #
 .font-options+.a-flex{margin-top:16px}
 .font-options .font-size-options{margin-top:6px;gap:0}
 .font-options .font-size-options label{flex:1 1 100%;max-width:420px}
+.font-options .font-weight-options{margin-top:6px;gap:0}
+.font-options .font-weight-options label{flex:1 1 100%;max-width:420px;grid-template-columns:auto minmax(75px,1fr) 9ch}
 .background-options{margin-top:18px;display:grid;gap:10px;min-width:0}
 .background-options .font-title{font-size:calc(13px * var(--ui-font-scale, 1));font-weight:600}
 .background-options .muted{font-size:calc(12px * var(--ui-font-scale, 1))}
