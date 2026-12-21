@@ -1,7 +1,7 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-:root{--ui-font-default:-apple-system,BlinkMacSystemFont,"Segoe UI Variable","Segoe UI","PingFang SC","Microsoft YaHei UI","Microsoft YaHei",sans-serif;--ui-font-scale:1;color-scheme:light dark;font:14px/1.5 var(--ui-font-default);font-size:calc(14px * var(--ui-font-scale, 1));-webkit-font-smoothing:antialiased}
-body{font:inherit;font-family:var(--ui-font,var(--ui-font-default));--bg:#f4f6fa;--ink:#191b22;--muted:#697485;--soft:#f1f4f8;--blue:#066ddc;--green:#148451;--orange:#bf5d09;--red:#d63e36;--card:#fff;--line:#e4e8f0;--sidebar:#edf1f7;--shadow:0 3px 14px #26355208,0 1px 3px #16315406;--rail:230px;--gap:20px;--tint:color-mix(in srgb,var(--blue) 11%,transparent);--ui-radius:21px;color-scheme:light;margin:0;color:var(--ink);background-color:var(--bg);overflow:hidden}
+:root{--ui-font-default:-apple-system,BlinkMacSystemFont,"Segoe UI Variable","Segoe UI","PingFang SC","Microsoft YaHei UI","Microsoft YaHei",sans-serif;--ui-font-scale:1;color-scheme:light dark;font:14px/1.5 var(--ui-font-default);font-size:calc(14px * var(--ui-font-scale, 1))}
+body{font:inherit;font-family:var(--ui-font,var(--ui-font-default));font-weight:var(--ui-font-weight,500);--bg:#f4f6fa;--ink:#191b22;--muted:#697485;--soft:#f1f4f8;--blue:#066ddc;--green:#148451;--orange:#bf5d09;--red:#d63e36;--card:#fff;--line:#e4e8f0;--sidebar:#edf1f7;--shadow:0 3px 14px #26355208,0 1px 3px #16315406;--rail:230px;--gap:20px;--tint:color-mix(in srgb,var(--blue) 11%,transparent);--ui-radius:21px;color-scheme:light;margin:0;color:var(--ink);background-color:var(--bg);overflow:hidden}
 body[data-skin=pine]{--bg:#f2f6f5;--sidebar:#e7efec;--blue:#057760;--line:#dbe6e1;--soft:#eef5f1}
 body[data-skin=cream]{--bg:#f9f6f0;--sidebar:#f0ece3;--soft:#f8f5ef;--line:#ede5d9;--card:#fffefb;--ink:#26211f}
 /* paper was listed in SKINS but had no rule, so choosing 浅色 looked broken. */
@@ -128,7 +128,7 @@ kbd{margin-left:auto;letter-spacing:0;font-weight:500;font-size:calc(11px * var(
 .settings-summary:focus-visible{outline:2px solid var(--blue);outline-offset:-2px;border-radius:var(--ui-radius)}
 .settings-summary-text{display:grid;gap:3px;min-width:0}
 .settings-summary-text strong{font-size:calc(15px * var(--ui-font-scale, 1));line-height:1.35;font-weight:640;color:var(--ink)}
-.settings-summary-text small{font-size:calc(12px * var(--ui-font-scale, 1));color:var(--muted);font-weight:400}
+.settings-summary-text small{font-size:calc(12px * var(--ui-font-scale, 1));color:var(--muted);font-weight:var(--ui-font-weight,500)}
 .settings-chevron{display:inline-flex;flex:none;color:var(--muted);transition:transform .18s ease,color .18s ease}
 .settings-fold[open]>.settings-summary{box-shadow:inset 0 -1px 0 var(--line)}
 .settings-fold[open] .settings-chevron{transform:rotate(90deg);color:var(--blue)}

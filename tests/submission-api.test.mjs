@@ -172,8 +172,11 @@ test('matching requires submitted state, exact answer, and all attachment names 
   const normalized = confirmedSnapshot(payload, { remark: 'line one\nline two' });
   normalized.documents.reverse();
   assert.equal(submissionMatches(normalized, payload), true);
+  const trimmed = confirmedSnapshot(payload, { remark: '  line one\rline two\r\n' });
+  assert.equal(submissionMatches(trimmed, payload), true);
   for (const changed of [
     { state: 2 }, { state: '3' }, { state: 99 }, { remark: 'different answer' },
+    { remark: 'line one line two' },
     { documents: [] },
     { documents: [...normalized.documents, { name: 'extra.txt', url: `${SITE}/extra.txt` }] },
     { documents: normalized.documents.map((doc, index) => index ? doc : { ...doc, name: 'wrong.pdf' }) },

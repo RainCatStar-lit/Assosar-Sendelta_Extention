@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  MODULES, SKINS, FONT_PRESETS, FONT_SIZE_MIN, FONT_SIZE_MAX, FONT_SIZE_DEFAULT, BUILTIN_WALLPAPERS, STORAGE_KEY, defaultPrefs, normalizePrefs, normalizeFont, fontFamily, loadPrefs, savePrefs,
+  MODULES, SKINS, FONT_PRESETS, FONT_SIZE_MIN, FONT_SIZE_MAX, FONT_SIZE_DEFAULT, FONT_WEIGHT_MIN, FONT_WEIGHT_MAX, FONT_WEIGHT_DEFAULT, BUILTIN_WALLPAPERS, STORAGE_KEY, defaultPrefs, normalizePrefs, normalizeFont, fontFamily, loadPrefs, savePrefs,
   orderedModules, visibleModules, viewableModules, toggleModule, moveModule
 } from '../extension/features.mjs';
 
@@ -165,6 +165,23 @@ test('interface font size defaults, clamps and persists with preferences', () =>
   const prefs=defaultPrefs();prefs.fontSize=18;
   savePrefs(prefs,store);
   assert.equal(loadPrefs(store).fontSize,18);
+});
+
+test('interface font weight defaults to medium, clamps and snaps to 50s', () => {
+  const store=memoryStorage();
+  assert.equal(FONT_WEIGHT_MIN,400);
+  assert.equal(FONT_WEIGHT_MAX,700);
+  assert.equal(FONT_WEIGHT_DEFAULT,500);
+  assert.equal(defaultPrefs().fontWeight,500);
+  assert.equal(normalizePrefs({}).fontWeight,500);
+  assert.equal(normalizePrefs({fontWeight:620}).fontWeight,600);
+  assert.equal(normalizePrefs({fontWeight:675}).fontWeight,700);
+  assert.equal(normalizePrefs({fontWeight:10}).fontWeight,400);
+  assert.equal(normalizePrefs({fontWeight:999}).fontWeight,700);
+  assert.equal(normalizePrefs({fontWeight:'600'}).fontWeight,500);
+  const prefs=defaultPrefs();prefs.fontWeight=600;
+  savePrefs(prefs,store);
+  assert.equal(loadPrefs(store).fontWeight,600);
 });
 
 test('built-in wallpapers validate and persist independently from local uploads', () => {

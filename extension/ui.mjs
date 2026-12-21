@@ -45,7 +45,19 @@ export function btn(text,fn,cls='',symbol) {
 }
 export function schoolURL(url=SITE+'/Home#!/task/list'){
   const u=new URL(url);
-  if(u.origin===SITE)u.searchParams.set('assosarNative','1');
+  if(u.origin===SITE){
+    if(u.hash.startsWith('#!')){
+      const at=u.hash.indexOf('?');
+      const route=at>=0?u.hash.slice(0,at):u.hash;
+      const params=new URLSearchParams(at>=0?u.hash.slice(at+1):'');
+      params.set('assosarNative','1');
+      u.hash=route+'?'+params.toString();
+    }else{
+      const params=new URLSearchParams(u.hash.replace(/^#/,''));
+      params.set('assosarNative','1');
+      u.hash=params.toString();
+    }
+  }
   return u.href;
 }
 export function link(label,href,cls='link') {

@@ -16,7 +16,7 @@
   h2 { font-size:calc(17px * var(--ui-font-scale, 1)); letter-spacing: -.03em; }
   h3 { font-size:calc(15px * var(--ui-font-scale, 1)); }
   .muted, .field-note, .tool-caption, .count-label, .sync-copy {
-    color: var(--muted); font-size:calc(12px * var(--ui-font-scale, 1)); font-weight: 400;
+    color: var(--muted); font-size:calc(12px * var(--ui-font-scale, 1)); font-weight: var(--ui-font-weight, 500);
   }
   [data-error=true] { color: var(--red); }
   [data-urgent=true] { color: var(--red); font-weight: 600; }
@@ -68,7 +68,7 @@
   .task-row {
     display: grid; width: 100%; gap: 3px; padding: 11px 10px; text-align: start;
     background: transparent; color: var(--ink); border: none; border-radius: 12px;
-    font-weight: 400; line-height: 1.5; box-shadow: none;
+    font-weight: var(--ui-font-weight, 500); line-height: 1.5; box-shadow: none;
     &:hover { background: var(--soft); }
     &[aria-current=true] { background: var(--task-wash); }
     &[aria-current=true] .task-name { color: var(--blue); }

@@ -84,14 +84,14 @@ try {
     return frame;
   }
 
-  await visit('/Home?assosarNative=1#!/schedule');
+  await visit('/Home#!/schedule?assosarNative=1');
   await isNative();
   await route('!/realtime/list');
   await isNative();
   await page.reload();
   await inject();
   await isNative();
-  await visit('/newstu/disk/share-with-me/all?assosarNative=1');
+  await visit('/newstu/disk/share-with-me/all#assosarNative=1');
   await isNative();
   await visit('/newstu/assessment/list');
   await isNative();

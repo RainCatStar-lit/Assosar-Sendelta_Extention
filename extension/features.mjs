@@ -37,6 +37,9 @@ export const FONT_PRESETS = [
 export const FONT_SIZE_MIN = 12;
 export const FONT_SIZE_MAX = 20;
 export const FONT_SIZE_DEFAULT = 14;
+export const FONT_WEIGHT_MIN = 400;
+export const FONT_WEIGHT_MAX = 700;
+export const FONT_WEIGHT_DEFAULT = 500;
 
 export const BUILTIN_WALLPAPERS = [
   { id: 'yuxiachengqi', name: '余霞成绮', note: '极光夜空与落日海滩', file: 'wallpaper-yuxia.jpg', thumb: 'wallpaper-yuxia-thumb.jpg' }
@@ -81,6 +84,7 @@ export function defaultPrefs() {
     radius: 21,
     font: '',
     fontSize: FONT_SIZE_DEFAULT,
+    fontWeight: FONT_WEIGHT_DEFAULT,
     clock: { show: true, format: 'hm' },
     background: { scrim: 0.55, glass: 0.30, label: '', builtin: '' }
   };
@@ -107,11 +111,12 @@ export function normalizePrefs(value) {
   const radius = Number.isFinite(value.radius) ? clamp(value.radius, 0, 40) : base.radius;
   const font = normalizeFont(value.font);
   const fontSize = Number.isFinite(value.fontSize) ? clamp(Math.round(value.fontSize), FONT_SIZE_MIN, FONT_SIZE_MAX) : base.fontSize;
+  const fontWeight = Number.isFinite(value.fontWeight) ? clamp(Math.round(value.fontWeight / 50) * 50, FONT_WEIGHT_MIN, FONT_WEIGHT_MAX) : base.fontWeight;
   const clock = { show: value.clock?.show !== false, format: value.clock?.format === 'hms' ? 'hms' : 'hm' };
   const scrim = Number.isFinite(value.background?.scrim) ? clamp(value.background.scrim, 0, 0.9) : base.background.scrim;
   const glass = Number.isFinite(value.background?.glass) ? clamp(value.background.glass, 0, 1) : base.background.glass;
   const builtin = BUILTIN_WALLPAPERS.some(item => item.id === value.background?.builtin) ? value.background.builtin : '';
-  return { order, enabled, skin, radius, font, fontSize, clock, background: { scrim, glass, label: typeof value.background?.label === 'string' ? value.background.label.slice(0, 120) : '', builtin } };
+  return { order, enabled, skin, radius, font, fontSize, fontWeight, clock, background: { scrim, glass, label: typeof value.background?.label === 'string' ? value.background.label.slice(0, 120) : '', builtin } };
 }
 
 export function loadPrefs(storage = globalThis.localStorage) {
