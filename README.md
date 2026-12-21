@@ -1,8 +1,8 @@
-# Assosar A  ·  0.8.3-b3
+# Assosar A  ·  0.8.4
 
 适配 Sendelta 校宝学生端的独立内测版。基于 RaincatSky 的 Assosar 0.7.1-beta.1 改编，非学校、Apple 或原作者的官方发布。
 
-> 本预览由贡献者 **AtheNoctua** 在 PR #4 中开发（fork：<https://github.com/AtheNoctua/Assosar-Sendelta_Extention>，PR：<https://github.com/RainCatStar-lit/Assosar-Sendelta_Extention/pull/4>）。维护者将快照同步到上游 `preview/assosar-a` 分支供共同查看，提交作者保留为原贡献者；后续更新以贡献者的 fork / PR 为准。
+> 本预览由贡献者 **flour1sh1ng** 维护与更新（fork：<https://github.com/flour1sh1ng/Assosar-Sendelta_Extention>，PR：<https://github.com/RainCatStar-lit/Assosar-Sendelta_Extention/pull/4>），基于 AtheNoctua 的原版 A 工作台继续开发。后续更新以 **flour1sh1ng** 的 fork / PR 为准。
 
 ## 界面预览
 
@@ -14,10 +14,19 @@
 
 ![深色主题首页](docs/updates/0.8.3-b2/home-clock-dark.png)
 
-以上 0.8.3-b2 更新示意图使用合成示例数据在本机隔离预览中生成，不包含真实账号信息。早期界面预览由 `tests/edition-browser.mjs` 在隔离的浏览器中生成。运行 `node scripts/preview-refraction.mjs` 后，用 Edge 或 Chrome 打开 `evidence/edition/refraction.html`，可以拖动背景对比开启和关闭折射时的效果。
+| 0.8.4 内置壁纸 | 0.8.4 扁平化按钮 |
+| --- | --- |
+| ![内置壁纸选择](docs/updates/0.8.4/wallpapers.png) | ![扁平化按钮与外观设置](docs/updates/0.8.4/appearance-flat.png) |
 
-## 0.8.3-b3 更新
+![0.8.4 作业附件上传：格式与大小提示](docs/updates/0.8.4/upload-formats.png)
 
+以上更新示意图使用合成示例数据在本机隔离预览中生成，不包含真实账号信息。早期界面预览由 `tests/edition-browser.mjs` 在隔离的浏览器中生成。运行 `node scripts/preview-refraction.mjs` 后，用 Edge 或 Chrome 打开 `evidence/edition/refraction.html`，可以拖动背景对比开启和关闭折射时的效果。
+
+## 0.8.4 更新
+
+- 上传适配校宝原页格式：支持文档、表格、图片、音视频（含 M4A、MOV）、PPT 与压缩包；单文件上限提高到 300 MiB，最多 10 个文件；不支持的格式在选择时直接拦截并提示，上传超时延长到 10 分钟。
+- 「设置 → 外观」新增「扁平化按钮」开关：用不透明纯色按钮替代默认的半透明效果，在浅色、深色和壁纸背景下都更清晰。
+- 「设置 → 背景」新增四张本地内置壁纸：In the Morning Forest、The Witcher Landscape、云上喜马拉雅、Countryside，均为 1920×1080 静态图片。
 - 「设置 → 字体」新增「字重」滑杆（400–700，默认 500）；正文字重默认提升为 500，并移除会削弱笔画锐度的字体平滑设置，说明文字与列表文字跟随该设置。使用思源宋体、文楷等偏细字体时，可直接调到「较粗」或「加粗」。
 - 修复提交核对时忽略答案首尾空白与换行差异，避免校宝实际内容一致却提示「未提交 / 不一致」的误报；附件仍按名称、类型与地址严格比对。
 - 原生链接（如「打开校宝原页」）不再附带 `?assosarNative=1` 查询参数，改用 URL hash 传递接管标记，避免校宝 WAF 误拦截。

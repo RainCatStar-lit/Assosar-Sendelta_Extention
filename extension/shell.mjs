@@ -99,11 +99,17 @@ function applySkin() {
     if (prefs.skin === 'system') delete document.body.dataset.skin;
     else document.body.dataset.skin = prefs.skin;
   }
+  applyFlat();
   applyRadius();
   applyFont();
   applyFontSize();
   applyFontWeight();
   applyScrim();
+}
+
+function applyFlat() {
+  if (!document.body?.toggleAttribute) return;
+  document.body.toggleAttribute('data-flat', prefs.flat === true);
 }
 
 function setBackgroundUrl(url) {
@@ -311,7 +317,9 @@ function customize(root, ctx, repaint){
   }));
   bgBox.append(bgPresets,bg,el('p','muted','内置壁纸随扩展打包，无需联网；本地背景仅保存在本机浏览器，不上传、不打包。'),sliders);
   paintBackground();
-  const appearanceFold=settingsFold('appearance','外观','皮肤与圆角',[opt,radiusBox,preview]);
+  const flatRow=el('div','a-flex appearance-flat');
+  flatRow.append(check('扁平化按钮',!!prefs.flat,v=>{prefs.flat=!!v;savePrefs(prefs);applySkin();}),el('span','muted','关闭时使用默认的半透明效果'));
+  const appearanceFold=settingsFold('appearance','外观','皮肤、按钮风格与圆角',[opt,flatRow,radiusBox,preview]);
   const fontFold=settingsFold('font','字体','字体预设、自定义字体与字号',[fontBox]);
   const bgFold=settingsFold('background','背景','壁纸、遮罩与卡片不透明度',[bgBox]);
   const clockFold=settingsFold('clock','时间显示','「下一节课」卡片上的当前时间',[clockBox]);
@@ -351,7 +359,7 @@ function customize(root, ctx, repaint){
   tools.append(input,btn('导出布局',()=>download('Assosar-A.json',new Blob([JSON.stringify({version:'assosar-a-1',prefs,cards})],{type:'application/json'}))),
     btn('导入布局',()=>input.click()),btn('恢复默认布局',()=>{prefs=defaultPrefs();cards=layout();applySkin();commit();void loadSavedBackground()}));
   const dataFold=settingsFold('data','个性化设置','导出、导入或恢复默认布局',[tools,el('p','muted','仅包含外观、组件与导航布局。背景图片和学习数据留在本机。')]);
-  root.append(appearanceFold,fontFold,bgFold,clockFold,homeFold,sideFold,notifyFold,dataFold,el('p','muted','Assosar A  ·  0.8.3  ·  基于 RaincatSky 的 Assosar 独立改编，非校方产品。'));
+  root.append(appearanceFold,fontFold,bgFold,clockFold,homeFold,sideFold,notifyFold,dataFold,el('p','muted','Assosar A  ·  0.8.4  ·  基于 RaincatSky 的 Assosar 独立改编，非校方产品。'));
 }
 
 export function mountShell(){

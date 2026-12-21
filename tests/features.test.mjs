@@ -187,9 +187,14 @@ test('interface font weight defaults to medium, clamps and snaps to 50s', () => 
 test('built-in wallpapers validate and persist independently from local uploads', () => {
   const store=memoryStorage();
   assert.ok(BUILTIN_WALLPAPERS.some(item=>item.id==='yuxiachengqi'&&item.name==='余霞成绮'));
+  for (const [id, name] of [['morningforest', 'In the Morning Forest'], ['witcherlandscape', 'The Witcher Landscape'], ['himalaya', '云上喜马拉雅'], ['countryside', 'Countryside']]) {
+    assert.ok(BUILTIN_WALLPAPERS.some(item => item.id === id && item.name === name), id);
+  }
+  assert.equal(new Set(BUILTIN_WALLPAPERS.map(item => item.id)).size, BUILTIN_WALLPAPERS.length);
   assert.equal(defaultPrefs().background.builtin,'');
   assert.equal(normalizePrefs({}).background.builtin,'');
   assert.equal(normalizePrefs({background:{builtin:'yuxiachengqi'}}).background.builtin,'yuxiachengqi');
+  assert.equal(normalizePrefs({background:{builtin:'himalaya'}}).background.builtin,'himalaya');
   assert.equal(normalizePrefs({background:{builtin:'../../x'}}).background.builtin,'');
   assert.equal(normalizePrefs({background:{builtin:'yuxiachengqi',glass:0}}).background.glass,0);
   const prefs=defaultPrefs();prefs.background.builtin='yuxiachengqi';prefs.background.glass=0;
@@ -197,4 +202,16 @@ test('built-in wallpapers validate and persist independently from local uploads'
   const loaded=loadPrefs(store);
   assert.equal(loaded.background.builtin,'yuxiachengqi');
   assert.equal(loaded.background.glass,0);
+});
+
+test('flat buttons preference defaults off, normalizes strictly and persists', () => {
+  const store=memoryStorage();
+  assert.equal(defaultPrefs().flat,false);
+  assert.equal(normalizePrefs({}).flat,false);
+  assert.equal(normalizePrefs({flat:true}).flat,true);
+  assert.equal(normalizePrefs({flat:'true'}).flat,false);
+  assert.equal(normalizePrefs({flat:1}).flat,false);
+  const prefs=defaultPrefs();prefs.flat=true;
+  savePrefs(prefs,store);
+  assert.equal(loadPrefs(store).flat,true);
 });

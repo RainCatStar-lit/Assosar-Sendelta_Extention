@@ -1,4 +1,4 @@
-import { SITE, getAccount, getAssignments, getAssignment, uploadAttachment, groupAssignments, compareAssignmentDeadlines, deadlineTime, getSubmissionSnapshot, assertSubmissionAttempt, makeSubmissionPayload, submitAssignment, submissionMatches } from './school.mjs';
+import { SITE, getAccount, getAssignments, getAssignment, uploadAttachment, groupAssignments, compareAssignmentDeadlines, deadlineTime, getSubmissionSnapshot, assertSubmissionAttempt, makeSubmissionPayload, submitAssignment, submissionMatches, MAX_UPLOAD_BYTES, MAX_UPLOAD_FILES, uploadTypeSupported, UPLOAD_ACCEPT } from './school.mjs';
 import { submitOnce } from './submissions.mjs';
 import { readCache, writeCache, readDraft, writeDraft, listUploads, putUpload, deleteUpload, clearAccount, readSubmission, writeSubmission } from './storage.mjs';
 import { mountAttachments } from './attachments.mjs';
@@ -21,8 +21,8 @@ if (inFrame) {
 }
 const shell = mountShell();
 const states = { 1: '未发布', 2: '未提交', 3: '已提交', 4: '已批改', 5: '批改中' };
-const MAX_FILE = 25 * 1024 * 1024;
-const MAX_QUEUE = 10;
+const MAX_FILE = MAX_UPLOAD_BYTES;
+const MAX_QUEUE = MAX_UPLOAD_FILES;
 const shortDeadline = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const draftWrites = new Set();
 const uploadLinks = new Map(); // 可能带临时签名的链接仅保留在本页内存
@@ -597,15 +597,20 @@ function addFiles(files) {
   const selection = Array.from(files);
   if (!selection.length) return;
   void updateQueue(async (owner, id) => {
-    let added = 0;
+    let added = 0, ignored = 0, unsupported = 0;
+    const input = $('files');
+    if (input) input.accept = UPLOAD_ACCEPT;
     for (const file of selection) {
-      if (queue.length + added >= MAX_QUEUE) break;
-      if (!file.size || file.size > MAX_FILE) continue;
+      if (queue.length + added >= MAX_QUEUE) { ignored++; continue; }
+      if (!uploadTypeSupported(file.name)) { unsupported++; continue; }
+      if (!file.size || file.size > MAX_FILE) { ignored++; continue; }
       await putUpload(owner, id, { id: crypto.randomUUID(), name: file.name, size: file.size, file, status: 'pending', createdAt: Date.now() });
       added++;
     }
-    const ignored = selection.length - added;
-    say('queue-status', `已加入 ${added} 个文件。${ignored ? `未加入 ${ignored} 个（空文件、超过 25 MiB 或队列已满）。` : '尚未上传。'}`, !!ignored);
+    const reasons = [];
+    if (unsupported) reasons.push(`${unsupported} 个格式不支持`);
+    if (ignored) reasons.push(`${ignored} 个超出大小限制或队列已满`);
+    say('queue-status', `已加入 ${added} 个文件。${reasons.length ? `未加入：${reasons.join('，')}。` : '尚未上传。'}`, !!reasons.length);
   });
 }
 async function uploadFilesForTask(owner, id, ticket, records) {
