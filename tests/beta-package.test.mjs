@@ -82,3 +82,17 @@ test('beta package accepts the b-series version label', async () => {
   assert.equal(release.version, '0.8.3-b1');
   assert.equal(release.manifestVersion, '0.8.3');
 });
+test('beta package accepts a plain release version label', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'assosar-release-test-'));
+  await mkdir(path.join(root, 'extension'));
+  await mkdir(path.join(root, 'docs'));
+  for (const name of EXTENSION_FILES) await writeFile(path.join(root, 'extension', name), name === 'manifest.json' ? JSON.stringify({ manifest_version: 3, name: 'Synthetic fixture', version: '0.8.4', version_name: '0.8.4' }) : `synthetic ${name}`);
+  await writeFile(path.join(root, 'LICENSE'), 'synthetic license');
+  await writeFile(path.join(root, 'docs/INTERNAL_BETA.md'), 'synthetic beta instructions');
+  const result = await buildBeta(root);
+  assert.equal(result.version, '0.8.4');
+  assert.equal(path.basename(result.zip), 'assosar-0.8.4.zip');
+  const release = JSON.parse(await readFile(result.manifest, 'utf8'));
+  assert.equal(release.version, '0.8.4');
+  assert.equal(release.manifestVersion, '0.8.4');
+});

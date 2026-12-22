@@ -118,6 +118,16 @@
   .attachments li, .queue li:not(.muted), #teacher-feedback, #submit-answer {
     padding: 11px 14px; background: var(--soft); border-radius: 12px;
   }
+  .download-box {
+    margin-top: 10px; padding: 12px 14px; display: grid; gap: 8px;
+    border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+    border-radius: 12px; background: var(--soft);
+  }
+  .download-box[hidden] { display: none; }
+  .download-box p { margin: 0; }
+  .download-box .download-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .download-box #download-location { font-size: calc(12px * var(--ui-font-scale, 1)); }
+  #download-status[data-error="true"] { color: var(--red); }
   #teacher-feedback { margin-top: 10px; }
   #task-grade { display: block; font-size:calc(16px * var(--ui-font-scale, 1)); color: var(--blue); margin-top: 6px; }
   .field-label, .advanced-upload { font-size:calc(13px * var(--ui-font-scale, 1)); font-weight: 500; }

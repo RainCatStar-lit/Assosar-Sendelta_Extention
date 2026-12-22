@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Assosar A · 学习空间",
-  "version": "0.8.3",
-  "version_name": "0.8.3-b3",
+  "version": "0.8.4",
+  "version_name": "0.8.4",
   "description": "今日课表、作业、动态成绩、考勤与资料库。非官方独立分支，作业需核对后提交。",
   "permissions": [
     "downloads",

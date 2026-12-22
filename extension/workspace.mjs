@@ -1,7 +1,8 @@
-import { SITE, getAccount, getAssignments, getAssignment, uploadAttachment, groupAssignments, compareAssignmentDeadlines, deadlineTime, getSubmissionSnapshot, assertSubmissionAttempt, makeSubmissionPayload, submitAssignment, submissionMatches } from './school.mjs';
+import { SITE, getAccount, getAssignments, getAssignment, uploadAttachment, groupAssignments, compareAssignmentDeadlines, deadlineTime, getSubmissionSnapshot, assertSubmissionAttempt, makeSubmissionPayload, submitAssignment, submissionMatches, MAX_UPLOAD_BYTES, MAX_UPLOAD_FILES, uploadTypeSupported, UPLOAD_ACCEPT } from './school.mjs';
 import { submitOnce } from './submissions.mjs';
 import { readCache, writeCache, readDraft, writeDraft, listUploads, putUpload, deleteUpload, clearAccount, readSubmission, writeSubmission } from './storage.mjs';
 import { mountAttachments } from './attachments.mjs';
+import { attachmentUrl, chooseDownloadDirectory, directoryLabel, downloadToDirectory, getDownloadDirectory, hasDirectoryPermission, openDownloadPage } from './downloads.mjs';
 import { pendingUploads, uploadQueue } from './uploads.mjs';
 import { readMarks, toggleMark, clearMarks, groupByDate, relativeDue, nextPending, schoolDay } from './assignment.mjs';
 import { mountShell } from './shell.mjs';
@@ -21,8 +22,8 @@ if (inFrame) {
 }
 const shell = mountShell();
 const states = { 1: '未发布', 2: '未提交', 3: '已提交', 4: '已批改', 5: '批改中' };
-const MAX_FILE = 25 * 1024 * 1024;
-const MAX_QUEUE = 10;
+const MAX_FILE = MAX_UPLOAD_BYTES;
+const MAX_QUEUE = MAX_UPLOAD_FILES;
 const shortDeadline = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const draftWrites = new Set();
 const uploadLinks = new Map(); // 可能带临时签名的链接仅保留在本页内存
@@ -37,6 +38,7 @@ let uploading = null;
 let listDay, nextChange = Infinity, lastMinute;
 const countdowns = [];
 let reminderEnabled = false, reminderKnown = false, reminderBusy = false, reminderTicket = 0;
+let detailAttachments = [], downloadDirectory = null, downloadDirLoaded = false, downloadBusy = false;
 const resetAttachments = mountAttachments({ getItems: () => cache?.items ?? [], getAccount: () => account, verifyAccount });
 
 function element(tag, text, className) {
@@ -180,6 +182,84 @@ function controls() {
   $('submit-cancel').disabled = blocked;
   $('list').querySelectorAll('button').forEach((button) => { button.disabled = blocked; });
   $('queue').querySelectorAll('button').forEach((button) => { button.disabled = blocked || !localReady || ((detailBusy || !writable) && button.hasAttribute('data-upload')); });
+  paintDownloadControls();
+}
+
+function setDownloadStatus(text = '', error = false) {
+  const node = $('download-status');
+  node.textContent = text;
+  node.dataset.error = String(Boolean(error));
+}
+function paintDownloadControls() {
+  const has = Boolean(task && detailAttachments.length);
+  $('download-box').hidden = !has;
+  if (!has) return;
+  $('download-location').textContent = `下载位置：${directoryLabel(downloadDirectory)}`;
+  $('download-pick').hidden = inFrame;
+  $('download-note').textContent = inFrame
+    ? '会打开独立下载页选择保存位置（默认桌面），之后会记住这个位置。'
+    : '首次下载会在桌面打开文件夹选择窗口，确认后会记住位置。';
+  $('download-attachments').disabled = busy || downloadBusy;
+  $('download-pick').disabled = busy || downloadBusy;
+  $('download-attachments').textContent = downloadBusy ? '正在下载…' : (inFrame || downloadDirectory) ? '一键下载附件' : '选择文件夹并下载';
+}
+function downloadReason(error) {
+  if (error?.name === 'AbortError') return '已取消';
+  if (error?.name === 'NotAllowedError') return '未授予文件夹权限';
+  if (error?.name === 'SecurityError') return '无法访问该文件夹';
+  if (error?.name === 'QuotaExceededError') return '磁盘空间不足';
+  return error?.message || '未知错误';
+}
+async function startDownloadFromWorkspace() {
+  if (busy || downloadBusy || !task || !detailAttachments.length) return;
+  if (inFrame) {
+    try {
+      await openDownloadPage(detailAttachments, task.name || '作业附件', task.subjectName || '');
+    } catch (error) {
+      setDownloadStatus(`无法打开下载页：${downloadReason(error)}`, true);
+    }
+    return;
+  }
+  downloadBusy = true;
+  paintDownloadControls();
+  try {
+    if (!downloadDirectory) {
+      setDownloadStatus('请在桌面选择要保存附件的文件夹…');
+      downloadDirectory = await chooseDownloadDirectory(null);
+    } else if (!(await hasDirectoryPermission(downloadDirectory, { request: true }))) {
+      setDownloadStatus('未授予文件夹写入权限，请重试或点击「更改位置」。', true);
+      return;
+    }
+    setDownloadStatus('准备下载…');
+    const results = await downloadToDirectory(downloadDirectory, detailAttachments, { onProgress: message => setDownloadStatus(message) });
+    const failed = results.filter(item => !item.ok);
+    if (!failed.length) {
+      setDownloadStatus(`已保存 ${results.length} 个附件到「${directoryLabel(downloadDirectory)}」。`);
+    } else {
+      setDownloadStatus(`已保存 ${results.length - failed.length} 个，${failed.length} 个失败：${failed.map(item => `${item.name}（${downloadReason(item.error)}）`).join('、')}。可再次点击重试。`, true);
+    }
+  } catch (error) {
+    setDownloadStatus(error?.name === 'AbortError' ? '已取消选择文件夹，未下载附件。' : `下载失败：${downloadReason(error)}`, true);
+  } finally {
+    downloadBusy = false;
+    paintDownloadControls();
+  }
+}
+async function pickDownloadDirectoryFromWorkspace() {
+  if (busy || downloadBusy || !detailAttachments.length) return;
+  downloadBusy = true;
+  paintDownloadControls();
+  try {
+    setDownloadStatus('请选择新的保存位置…');
+    downloadDirectory = await chooseDownloadDirectory(downloadDirectory);
+    setDownloadStatus(`下载位置已更改为「${directoryLabel(downloadDirectory)}」。`);
+  } catch (error) {
+    if (error?.name !== 'AbortError') setDownloadStatus(`无法更改下载位置：${downloadReason(error)}`, true);
+    else setDownloadStatus('已取消更改下载位置。');
+  } finally {
+    downloadBusy = false;
+    paintDownloadControls();
+  }
 }
 function updateMarks() {
   if (!task) return;
@@ -349,6 +429,11 @@ function resetDetail() {
   $('files').value = '';
   $('queue').replaceChildren();
   $('attachments').replaceChildren();
+  detailAttachments = [];
+  downloadDirectory = null;
+  downloadDirLoaded = false;
+  setDownloadStatus();
+  paintDownloadControls();
   $('description').textContent = '';
   $('detail-title').textContent = '从一份作业开始';
   $('detail-meta').textContent = '从清单选择作业，在这里查看要求、写答案或添加附件。';
@@ -489,6 +574,9 @@ async function loadDetail() {
   $('description').textContent = '';
   $('attachments').replaceChildren();
   resetFeedback();
+  detailAttachments = [];
+  setDownloadStatus();
+  paintDownloadControls();
   say('detail-status', '正在读取详情…');
   try {
     await verifyAccount(owner);
@@ -521,6 +609,14 @@ async function loadDetail() {
     }
     const count = $('attachments').childElementCount;
     $('attachments').hidden = !count;
+    detailAttachments = result.attachments.filter(item => attachmentUrl(item.url));
+    if (detailAttachments.length && !downloadDirLoaded) {
+      downloadDirLoaded = true;
+      try { downloadDirectory = await getDownloadDirectory(); } catch { downloadDirectory = null; }
+      if (ticket !== epoch) return;
+      setDownloadStatus();
+    }
+    paintDownloadControls();
     say('detail-status', count ? `共 ${count} 个附件。` : '没有可打开的附件。');
   } catch (error) {
     if (error.code === 'auth') switchAccount(null);
@@ -597,15 +693,20 @@ function addFiles(files) {
   const selection = Array.from(files);
   if (!selection.length) return;
   void updateQueue(async (owner, id) => {
-    let added = 0;
+    let added = 0, ignored = 0, unsupported = 0;
+    const input = $('files');
+    if (input) input.accept = UPLOAD_ACCEPT;
     for (const file of selection) {
-      if (queue.length + added >= MAX_QUEUE) break;
-      if (!file.size || file.size > MAX_FILE) continue;
+      if (queue.length + added >= MAX_QUEUE) { ignored++; continue; }
+      if (!uploadTypeSupported(file.name)) { unsupported++; continue; }
+      if (!file.size || file.size > MAX_FILE) { ignored++; continue; }
       await putUpload(owner, id, { id: crypto.randomUUID(), name: file.name, size: file.size, file, status: 'pending', createdAt: Date.now() });
       added++;
     }
-    const ignored = selection.length - added;
-    say('queue-status', `已加入 ${added} 个文件。${ignored ? `未加入 ${ignored} 个（空文件、超过 25 MiB 或队列已满）。` : '尚未上传。'}`, !!ignored);
+    const reasons = [];
+    if (unsupported) reasons.push(`${unsupported} 个格式不支持`);
+    if (ignored) reasons.push(`${ignored} 个超出大小限制或队列已满`);
+    say('queue-status', `已加入 ${added} 个文件。${reasons.length ? `未加入：${reasons.join('，')}。` : '尚未上传。'}`, !!reasons.length);
   });
 }
 async function uploadFilesForTask(owner, id, ticket, records) {
@@ -844,6 +945,8 @@ $('pending-only').addEventListener('change', renderList);
   });
 }
 $('reload-detail').addEventListener('click', loadDetail);
+$('download-attachments').addEventListener('click', () => { void startDownloadFromWorkspace(); });
+$('download-pick').addEventListener('click', () => { void pickDownloadDirectoryFromWorkspace(); });
 $('files').addEventListener('change', (event) => {
   addFiles(event.currentTarget.files);
   event.currentTarget.value = '';

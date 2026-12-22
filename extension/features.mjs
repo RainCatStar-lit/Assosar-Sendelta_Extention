@@ -42,7 +42,11 @@ export const FONT_WEIGHT_MAX = 700;
 export const FONT_WEIGHT_DEFAULT = 500;
 
 export const BUILTIN_WALLPAPERS = [
-  { id: 'yuxiachengqi', name: '余霞成绮', note: '极光夜空与落日海滩', file: 'wallpaper-yuxia.jpg', thumb: 'wallpaper-yuxia-thumb.jpg' }
+  { id: 'yuxiachengqi', name: '余霞成绮', note: '极光夜空与落日海滩', file: 'wallpaper-yuxia.jpg', thumb: 'wallpaper-yuxia-thumb.jpg' },
+  { id: 'morningforest', name: 'In the Morning Forest', note: '清晨薄雾里的秋色森林', file: 'wallpaper-forest.jpg', thumb: 'wallpaper-forest-thumb.jpg' },
+  { id: 'witcherlandscape', name: 'The Witcher Landscape', note: '群山、城堡与谷地', file: 'wallpaper-witcher.jpg', thumb: 'wallpaper-witcher-thumb.jpg' },
+  { id: 'himalaya', name: '云上喜马拉雅', note: '云海之上的雪山主峰', file: 'wallpaper-himalaya.jpg', thumb: 'wallpaper-himalaya-thumb.jpg' },
+  { id: 'countryside', name: 'Countryside', note: '山谷草地与白色教堂', file: 'wallpaper-countryside.jpg', thumb: 'wallpaper-countryside-thumb.jpg' }
 ];
 
 const GENERIC_FONTS = new Set([
@@ -82,6 +86,7 @@ export function defaultPrefs() {
     enabled: Object.fromEntries(MODULES.map(module => [module.id, true])),
     skin: 'system',
     radius: 21,
+    flat: false,
     font: '',
     fontSize: FONT_SIZE_DEFAULT,
     fontWeight: FONT_WEIGHT_DEFAULT,
@@ -109,6 +114,7 @@ export function normalizePrefs(value) {
   for (const module of MODULES) enabled[module.id] = value.enabled?.[module.id] !== false;
   const skin = SKINS.some(item => item.id === value.skin) ? value.skin : 'system';
   const radius = Number.isFinite(value.radius) ? clamp(value.radius, 0, 40) : base.radius;
+  const flat = value.flat === true;
   const font = normalizeFont(value.font);
   const fontSize = Number.isFinite(value.fontSize) ? clamp(Math.round(value.fontSize), FONT_SIZE_MIN, FONT_SIZE_MAX) : base.fontSize;
   const fontWeight = Number.isFinite(value.fontWeight) ? clamp(Math.round(value.fontWeight / 50) * 50, FONT_WEIGHT_MIN, FONT_WEIGHT_MAX) : base.fontWeight;
@@ -116,7 +122,7 @@ export function normalizePrefs(value) {
   const scrim = Number.isFinite(value.background?.scrim) ? clamp(value.background.scrim, 0, 0.9) : base.background.scrim;
   const glass = Number.isFinite(value.background?.glass) ? clamp(value.background.glass, 0, 1) : base.background.glass;
   const builtin = BUILTIN_WALLPAPERS.some(item => item.id === value.background?.builtin) ? value.background.builtin : '';
-  return { order, enabled, skin, radius, font, fontSize, fontWeight, clock, background: { scrim, glass, label: typeof value.background?.label === 'string' ? value.background.label.slice(0, 120) : '', builtin } };
+  return { order, enabled, skin, radius, flat, font, fontSize, fontWeight, clock, background: { scrim, glass, label: typeof value.background?.label === 'string' ? value.background.label.slice(0, 120) : '', builtin } };
 }
 
 export function loadPrefs(storage = globalThis.localStorage) {

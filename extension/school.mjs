@@ -3,8 +3,33 @@ export const SITE = 'https://sendeltastudent.schoolis.cn';
 const PAGE_SIZE = 500;
 const MAX_PAGES = 50;
 const READ_TIMEOUT = 15_000;
-const UPLOAD_TIMEOUT = 120_000;
+const UPLOAD_TIMEOUT = 10 * 60_000;
+const SAVE_TIMEOUT = 120_000;
 const AUTH_MESSAGE = '无法确认校宝登录状态，请在校宝登录后重试。';
+export const MAX_UPLOAD_FILES = 10;
+export const MAX_UPLOAD_BYTES = 300 * 1024 * 1024;
+// Formats accepted by the original school page's uploader dictionary.
+export const UPLOAD_EXTENSIONS = Object.freeze([
+  'pdf', 'doc', 'docx', 'xls', 'xlsx', 'xlt', 'ppt', 'pptx', 'txt', 'csv', 'html', 'htm', 'xml', 'json', 'js', 'md', 'xmind',
+  'jpg', 'jpeg', 'png', 'gif', 'bmp', 'svg', 'webp', 'tiff', 'raw', 'psd', 'ai', 'eps',
+  'mp4', 'avi', 'mov', 'mkv', 'wmv', 'flv', 'f4v', 'mpeg', 'mpg', 'vob', 'ts', 'm2ts', '3gp', 'rmvb', 'm4v',
+  'mp3', 'wav', 'ogg', 'aac', 'flac', 'm4a', 'wma', 'ac3', 'dts', 'au', 'aiff', 'webm',
+  'zip', 'rar', '7z', 'tar', 'gz', 'bz2', 'xz', 'z', 'tgz'
+]);
+const UPLOAD_EXTENSION_SET = new Set(UPLOAD_EXTENSIONS);
+export const UPLOAD_ACCEPT = UPLOAD_EXTENSIONS.map(extension => `.${extension}`).join(',');
+
+export function uploadExtension(name) {
+  const base = text(name).trim();
+  const dot = base.lastIndexOf('.');
+  return dot > 0 && dot < base.length - 1 ? base.slice(dot + 1).toLowerCase() : '';
+}
+
+// Extensionless names keep working as before; named extensions must be on the school list.
+export function uploadTypeSupported(name) {
+  const extension = uploadExtension(name);
+  return !extension || UPLOAD_EXTENSION_SET.has(extension);
+}
 
 export class SchoolError extends Error {
   constructor(code, message) {
@@ -230,20 +255,23 @@ export async function getSubmissionSnapshot(id, { includeTask = false } = {}) {
 
 export function makeSubmissionPayload(id, remark, files) {
   if (!/^\d+$/.test(String(id)) || !Number.isSafeInteger(Number(id)) || Number(id) <= 0 ||
-      typeof remark !== 'string' || remark.length > 1000 || !Array.isArray(files) || files.length > 10) {
+      typeof remark !== 'string' || remark.length > 1000 || !Array.isArray(files) || files.length > MAX_UPLOAD_FILES) {
     throw new SchoolError('input', '提交参数无效，答案最多 1000 字、附件最多 10 个。');
   }
   const documents = files.map(file => {
     const url = safeAttachmentURL(file?.url);
     if (!url || typeof file.name !== 'string' || !file.name.trim() ||
-        !Number.isSafeInteger(file.size) || file.size <= 0 || file.size > 25 * 1024 * 1024) {
+        !Number.isSafeInteger(file.size) || file.size <= 0) {
       throw new SchoolError('input', '附件信息不完整或链接已丢失，请重新上传后提交。');
     }
-    const dot = file.name.lastIndexOf('.');
-    const type = dot >= 0 ? file.name.slice(dot) : '';
-    if (['.m4a', '.mov'].includes(type.toLowerCase())) {
-      throw new SchoolError('input', '当前不支持需特殊转码的 M4A / MOV 附件，请先转换为 MP3 / MP4 再上传。');
+    if (file.size > MAX_UPLOAD_BYTES) {
+      throw new SchoolError('input', '单个文件不能超过 300 MiB，请压缩或拆分后再上传。');
     }
+    const extension = uploadExtension(file.name);
+    if (extension && !UPLOAD_EXTENSION_SET.has(extension)) {
+      throw new SchoolError('input', '该文件格式不支持上传，请查看支持的文档、图片、音视频和压缩包格式。');
+    }
+    const type = extension ? `.${extension}` : '';
     return { id: 0, type, size: file.size, name: file.name, url };
   });
   if (!remark.trim() && !documents.length) throw new SchoolError('input', '请填写答案或上传至少一个附件。');
@@ -255,7 +283,7 @@ export async function submitAssignment(payload, diagnostic) {
   // untrusted extra fields are discarded.
   const body = makeSubmissionPayload(payload?.learningTaskId, payload?.remark, payload?.learningTaskStudentDocuments);
   const data = await request('/api/LearningTask/Save', {
-    body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' }, timeout: UPLOAD_TIMEOUT, diagnostic
+    body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' }, timeout: SAVE_TIMEOUT, diagnostic
   });
   if (data !== true) throw formatError();
 }

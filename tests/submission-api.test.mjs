@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   SITE, getAccount, getSubmissionSnapshot, assertFirstSubmission,
-  makeSubmissionPayload, submitAssignment, submissionMatches
+  makeSubmissionPayload, submitAssignment, submissionMatches,
+  MAX_UPLOAD_BYTES, MAX_UPLOAD_FILES, UPLOAD_ACCEPT, UPLOAD_EXTENSIONS, uploadExtension, uploadTypeSupported
 } from '../extension/school.mjs';
 
 // Synthetic school responses only; every network-using test replaces fetch.
@@ -65,6 +66,35 @@ test('1000 characters and 10 valid attachments are accepted at their exact limit
   assert.equal(payload.learningTaskStudentDocuments.length, 10);
 });
 
+test('upload limits and the original school format dictionary are exposed', () => {
+  assert.equal(MAX_UPLOAD_FILES, 10);
+  assert.equal(MAX_UPLOAD_BYTES, 300 * 1024 * 1024);
+  for (const extension of ['pdf', 'docx', 'xlsx', 'pptx', 'txt', 'jpg', 'png', 'mp3', 'm4a', 'wav', 'mp4', 'mov', 'zip', 'rar', '7z']) {
+    assert.ok(UPLOAD_EXTENSIONS.includes(extension), extension);
+    assert.ok(UPLOAD_ACCEPT.split(',').includes(`.${extension}`), extension);
+  }
+  assert.equal(uploadExtension(' RECORDING.M4A '), 'm4a');
+  assert.equal(uploadExtension('README'), '');
+  assert.equal(uploadTypeSupported('recording.m4a'), true);
+  assert.equal(uploadTypeSupported('VIDEO.MOV'), true);
+  assert.equal(uploadTypeSupported('archive.tar.gz'), true);
+  assert.equal(uploadTypeSupported('README'), true);
+  assert.equal(uploadTypeSupported('setup.exe'), false);
+  const payload = makeSubmissionPayload(123, '', [
+    attachment({ name: 'recording.m4a' }), attachment({ name: 'video.mov' }),
+    attachment({ name: 'deck.pptx' }), attachment({ name: 'archive.7z' })
+  ]);
+  assert.deepEqual(payload.learningTaskStudentDocuments.map(doc => doc.type), ['.m4a', '.mov', '.pptx', '.7z']);
+});
+
+test('300 MiB attachment boundary is accepted and one byte over is rejected', async t => {
+  const fetch = mockFetch(t, true);
+  const atLimit = makeSubmissionPayload(123, '', [attachment({ size: MAX_UPLOAD_BYTES })]);
+  assert.equal(atLimit.learningTaskStudentDocuments[0].size, MAX_UPLOAD_BYTES);
+  assert.throws(() => makeSubmissionPayload(123, '', [attachment({ size: MAX_UPLOAD_BYTES + 1 })]), hasCode('input'));
+  assert.equal(fetch.mock.callCount(), 0);
+});
+
 for (const [name, id, remark, files] of [
   ['answer over 1000 characters', 123, 'x'.repeat(1001), []],
   ['over 10 attachments', 123, '', Array.from({ length: 11 }, () => attachment())],
@@ -74,11 +104,11 @@ for (const [name, id, remark, files] of [
   ['non-array attachments', 123, 'answer', null],
   ...[0, -1, '0', '-1', 'abc', '1.5', '1e2', '1/2', '1?x', null, undefined, Number.MAX_SAFE_INTEGER + 1].map(id => [`invalid ID ${String(id)}`, id, 'answer', []]),
   ...['javascript:alert(1)', 'http://example.test/a', '//example.test/a', 'https://user:pass@example.test/a', '/bad\\path', '/bad\npath', 'not-a-url'].map(url => [`invalid URL ${JSON.stringify(url)}`, 123, '', [attachment({ url })]]),
-  ...['recording.m4a', 'video.mov', 'RECORDING.M4A', 'VIDEO.MOV'].map(name => [`unsupported transcoded attachment ${name}`, 123, '', [attachment({ name })]]),
+  ...['setup.exe', 'program.apk', 'disk.iso', 'script.ps1'].map(name => [`unsupported attachment format ${name}`, 123, '', [attachment({ name })]]),
   ['empty attachment name', 123, '', [attachment({ name: ' ' })]],
   ['zero attachment size', 123, '', [attachment({ size: 0 })]],
   ['fractional attachment size', 123, '', [attachment({ size: 1.5 })]],
-  ['oversized attachment', 123, '', [attachment({ size: 25 * 1024 * 1024 + 1 })]]
+  ['oversized attachment', 123, '', [attachment({ size: 300 * 1024 * 1024 + 1 })]]
 ]) {
   test(`payload rejects ${name} before any fetch`, async t => {
     const fetch = mockFetch(t, true);

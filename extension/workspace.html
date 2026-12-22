@@ -95,6 +95,15 @@
             <p id="detail-status" role="status" class="muted"></p>
             <p id="description" class="description" hidden></p>
             <ul id="attachments" class="attachments" hidden></ul>
+            <div id="download-box" class="download-box" hidden>
+              <p id="download-location" class="muted">下载位置：桌面（默认）</p>
+              <div class="download-actions">
+                <button id="download-attachments" type="button">选择文件夹并下载</button>
+                <button id="download-pick" class="quiet" type="button">更改位置</button>
+              </div>
+              <p id="download-status" role="status" aria-live="polite" class="muted"></p>
+              <p id="download-note" class="muted">首次下载会在桌面打开文件夹选择窗口，确认后会记住位置。</p>
+            </div>
             <section id="teacher-feedback" hidden>
               <h4>老师反馈</h4>
               <strong id="task-grade" hidden></strong>
@@ -109,8 +118,8 @@
             <h4 id="upload-title" class="field-label">附件（可选）</h4>
             <div id="drop" class="drop">
               <label for="files">选择文件，或拖入这里</label>
-              <input id="files" type="file" multiple aria-describedby="file-hint" disabled>
-              <p id="file-hint" class="muted">最多 10 个文件，单个不超过 25 MiB。添加到本机不等于交作业。</p>
+              <input id="files" type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.xlt,.ppt,.pptx,.txt,.csv,.html,.htm,.xml,.json,.js,.md,.xmind,.jpg,.jpeg,.png,.gif,.bmp,.svg,.webp,.tiff,.raw,.psd,.ai,.eps,.mp4,.avi,.mov,.mkv,.wmv,.flv,.f4v,.mpeg,.mpg,.vob,.ts,.m2ts,.3gp,.rmvb,.m4v,.mp3,.wav,.ogg,.aac,.flac,.m4a,.wma,.ac3,.dts,.au,.aiff,.webm,.zip,.rar,.7z,.tar,.gz,.bz2,.xz,.z,.tgz" aria-describedby="file-hint" disabled>
+              <p id="file-hint" class="muted">支持文档、表格、图片、音视频（mp3、m4a、wav、mp4、mov）、PPT 与压缩包；最多 10 个文件，单个不超过 300 MiB。添加到本机不等于交作业。</p>
             </div>
             <progress id="queue-progress" aria-label="当前上传文件进度" hidden></progress>
             <p id="queue-status" role="status" aria-live="polite" aria-atomic="true" class="muted"></p>
