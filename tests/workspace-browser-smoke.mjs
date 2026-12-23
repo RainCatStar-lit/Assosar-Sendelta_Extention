@@ -196,7 +196,7 @@ async function openTask({ view, frame, check, layout, hit }) {
 async function reviewTask(ctx, { save = false, upload = false } = {}) {
   const { view, frame, check, layout, hit, result } = ctx;
   await view.locator('#draft').fill('示例数据：这是隔离 fixture 的模拟答案。只验证本地流程，不会向学校发送。');
-  await view.locator('#draft-status').filter({ hasText: '草稿已保存在此浏览器。' }).waitFor();
+  await view.locator('#draft-status').filter({ hasText: '草稿已保存在此浏览器，尚未提交到学校。' }).waitFor();
   if (upload) {
     await view.locator('#files').setInputFiles({ name: '示例数据-answer.txt', mimeType: 'text/plain', buffer: Buffer.from('synthetic fixture bytes only') });
     await view.locator('#queue-status').filter({ hasText: '已加入 1 个文件' }).waitFor();

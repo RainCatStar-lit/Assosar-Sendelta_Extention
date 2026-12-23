@@ -1,5 +1,5 @@
 import {
-  MODULES, SKINS, FONT_PRESETS, FONT_SIZE_MIN, FONT_SIZE_MAX, FONT_SIZE_DEFAULT, FONT_WEIGHT_MIN, FONT_WEIGHT_MAX, FONT_WEIGHT_DEFAULT, BUILTIN_WALLPAPERS, normalizePrefs, normalizeFont, fontFamily, loadPrefs, savePrefs, defaultPrefs, orderedModules,
+  MODULES, SKINS, DENSITIES, FONT_PRESETS, FONT_SIZE_MIN, FONT_SIZE_MAX, FONT_SIZE_DEFAULT, FONT_WEIGHT_MIN, FONT_WEIGHT_MAX, FONT_WEIGHT_DEFAULT, CLOCK_OPACITY_MIN, CLOCK_OPACITY_MAX, CLOCK_OPACITY_DEFAULT, BUILTIN_WALLPAPERS, normalizePrefs, normalizeFont, fontFamily, loadPrefs, savePrefs, defaultPrefs, orderedModules,
   visibleModules, toggleModule, moveModule
 } from './features.mjs';
 
@@ -94,6 +94,17 @@ function applyFontWeight() {
   document.body.style.setProperty('--ui-font-weight', String(weight));
 }
 
+function applyDensity() {
+  if (!document.body?.dataset) return;
+  if (prefs.density === 'compact') document.body.dataset.density = 'compact';
+  else delete document.body.dataset.density;
+}
+
+function applyClock() {
+  const opacity = Number.isFinite(prefs.clock?.opacity) ? prefs.clock.opacity : CLOCK_OPACITY_DEFAULT;
+  document.body.style.setProperty('--a-clock-opacity', String(opacity));
+}
+
 function applySkin() {
   if (document.body?.dataset) {
     if (prefs.skin === 'system') delete document.body.dataset.skin;
@@ -104,6 +115,8 @@ function applySkin() {
   applyFont();
   applyFontSize();
   applyFontWeight();
+  applyDensity();
+  applyClock();
   applyScrim();
 }
 
@@ -257,7 +270,7 @@ function customize(root, ctx, repaint){
     applyFontWeight();savePrefs(prefs);paintFontWeight();
   };
   paintFontWeight();weightLabel.append(weightRange,weightValue);weightBox.append(weightLabel);
-  fontBox.append(fontPresets,fontRow,el('p','muted','点击上面预设即时预览；也可填写本机已安装的字体名称，多个候选字体用英文逗号分隔，留空使用系统默认字体。'),fontList,sizeBox,weightBox,el('p','muted','部分字体只有常规和加粗两档；如果文字仍然偏细，可以把字重调到「较粗」或「加粗」。'));
+  fontBox.append(fontPresets,fontRow,el('p','muted','点击预设即可即时预览；也可以填写本机已安装的字体名称，多个候选字体用英文逗号分隔。留空或选择「系统默认」时跟随系统字体；本机缺少所选字体时，浏览器会自动回退到下一个候选或系统字体。'),fontList,sizeBox,weightBox,el('p','muted','部分字体只有常规和加粗两档；如果文字仍然偏细，可以把字重调到「较粗」或「加粗」。'));
   const file=el('input');file.type='file';file.accept='image/png,image/jpeg,image/webp';file.hidden=true;
   const bg=el('div','a-flex bg-actions'),bgBox=el('div','background-options'),bgPresets=el('div','bg-presets'),sliders=el('div','range-options glass-options');
   const bgCards=BUILTIN_WALLPAPERS.map(item=>{
@@ -298,7 +311,23 @@ function customize(root, ctx, repaint){
   clockFormat.onchange=()=>{prefs.clock.format=clockFormat.value==='hms'?'hms':'hm';savePrefs(prefs)};
   clockFormatLabel.append(clockFormat);
   clockRow.append(clockToggle,clockFormatLabel);
-  clockBox.append(clockRow);
+  const clockOpacityBox=el('div','range-options clock-opacity'),clockOpacityLabel=el('label','','时钟不透明度');
+  const clockOpacityRange=el('input'),clockOpacityValue=el('output');
+  clockOpacityRange.type='range';clockOpacityRange.min=String(CLOCK_OPACITY_MIN*100);clockOpacityRange.max=String(CLOCK_OPACITY_MAX*100);clockOpacityRange.step='5';
+  clockOpacityRange.value=String(Math.round((Number.isFinite(prefs.clock.opacity)?prefs.clock.opacity:CLOCK_OPACITY_DEFAULT)*100));
+  clockOpacityRange.setAttribute('aria-label','时钟不透明度');
+  function paintClockOpacity(){
+    const value=Number(clockOpacityRange.value);
+    clockOpacityValue.textContent=value+'%';
+    clockOpacityRange.setAttribute('aria-valuetext',value+'%');
+    clockOpacityRange.style.setProperty('--filled',((value-CLOCK_OPACITY_MIN*100)/((CLOCK_OPACITY_MAX-CLOCK_OPACITY_MIN)*100)*100)+'%');
+  }
+  clockOpacityRange.oninput=()=>{
+    prefs.clock.opacity=Number(clockOpacityRange.value)/100;
+    paintClockOpacity();applyClock();savePrefs(prefs);
+  };
+  paintClockOpacity();clockOpacityLabel.append(clockOpacityRange,clockOpacityValue);clockOpacityBox.append(clockOpacityLabel);
+  clockBox.append(clockRow,clockOpacityBox);
   file.onchange=async()=>{
     const img=file.files[0];if(!img)return;
     if(!/^image\/(jpeg|png|webp)$/.test(img.type)||img.size>MAX_BG_BYTES)return toast('请用不超过 8 MB 的 JPG、PNG 或 WebP。');
@@ -310,7 +339,7 @@ function customize(root, ctx, repaint){
       toast('背景已保存在本机。');
     }catch{toast('无法保存背景。')}
   };
-  bg.append(file,btn('选择本地背景',()=>file.click()),btn('移除',async()=>{
+  bg.append(file,btn('选择本机图片',()=>file.click()),btn('移除',async()=>{
     backgroundRequest++;
     try{await deleteBackgroundBlob()}catch{toast('无法清除本机背景缓存')}
     prefs.background.builtin='';savePrefs(prefs);file.value='';setBackgroundUrl('');paintBackground();
@@ -319,8 +348,18 @@ function customize(root, ctx, repaint){
   paintBackground();
   const flatRow=el('div','a-flex appearance-flat');
   flatRow.append(check('扁平化按钮',!!prefs.flat,v=>{prefs.flat=!!v;savePrefs(prefs);applySkin();}),el('span','muted','关闭时使用默认的半透明效果'));
-  const appearanceFold=settingsFold('appearance','外观','皮肤、按钮风格与圆角',[opt,flatRow,radiusBox,preview]);
-  const fontFold=settingsFold('font','字体','字体预设、自定义字体与字号',[fontBox]);
+  const densityBox=el('div','appearance-block'),densityRow=el('div','a-flex');
+  const densityChips=DENSITIES.map(item=>{
+    const b=btn(item.name,()=>{
+      prefs.density=item.id;savePrefs(prefs);applyDensity();
+      densityChips.forEach(({b,item})=>b.setAttribute('aria-pressed',String(prefs.density===item.id)));
+    },'chip');
+    b.title=item.note;b.setAttribute('aria-pressed',String(prefs.density===item.id));densityRow.append(b);
+    return {b,item};
+  });
+  densityBox.append(el('span','appearance-label','界面密度'),densityRow,el('p','muted','紧凑模式会缩小列表行、卡片和折叠面板的间距。'));
+  const appearanceFold=settingsFold('appearance','外观','皮肤、按钮风格、密度与圆角',[opt,densityBox,flatRow,radiusBox,preview]);
+  const fontFold=settingsFold('font','字体','字体预设、字号、字重与自定义字体',[fontBox]);
   const bgFold=settingsFold('background','背景','壁纸、遮罩与卡片不透明度',[bgBox]);
   const clockFold=settingsFold('clock','时间显示','「下一节课」卡片上的当前时间',[clockBox]);
   function sortable(foldId,name,desc,rows,onMove,onToggle){
@@ -359,7 +398,7 @@ function customize(root, ctx, repaint){
   tools.append(input,btn('导出布局',()=>download('Assosar-A.json',new Blob([JSON.stringify({version:'assosar-a-1',prefs,cards})],{type:'application/json'}))),
     btn('导入布局',()=>input.click()),btn('恢复默认布局',()=>{prefs=defaultPrefs();cards=layout();applySkin();commit();void loadSavedBackground()}));
   const dataFold=settingsFold('data','个性化设置','导出、导入或恢复默认布局',[tools,el('p','muted','仅包含外观、组件与导航布局。背景图片和学习数据留在本机。')]);
-  root.append(appearanceFold,fontFold,bgFold,clockFold,homeFold,sideFold,notifyFold,dataFold,el('p','muted','Assosar A  ·  0.8.4  ·  基于 RaincatSky 的 Assosar 独立改编，非校方产品。'));
+  root.append(appearanceFold,fontFold,bgFold,clockFold,homeFold,sideFold,notifyFold,dataFold,el('p','muted','Assosar A  ·  0.8.4-beta-2  ·  基于 RaincatSky 的 Assosar 独立改编，非校方产品。'));
 }
 
 export function mountShell(){

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clearMarks, readMarks, toggleMark, schoolDay, relativeDue, groupByDate, nextPending } from '../extension/assignment.mjs';
+import { clearMarks, readMarks, toggleMark, schoolDay, relativeDue, groupByDate, nextPending, assignmentStatus, filterAssignments } from '../extension/assignment.mjs';
 
 const now = Date.parse('2026-12-16T11:15:00+08:00');
 const item = (id, endTime, learningTaskState = 2) => ({ id, endTime, learningTaskState });
@@ -43,6 +43,25 @@ test('Relative countdown handles short, exact, missing and overdue dates', () =>
   assert.equal(relativeDue(now + 61_000, now, true), '剩 1 分 1 秒');
   assert.equal(relativeDue(now + 60 * 65_000, now), '剩 1 小时 5 分');
   assert.equal(relativeDue(now + 90_000_000, now, true), '剩 1 天 1 小时');
+});
+
+test('assignment status filters separate pending, overdue, submitted and unpublished tasks', () => {
+  const rows = [
+    item('pending', '2026-12-20'),
+    item('overdue', '2026-12-15'),
+    item('submitted', '2026-12-10', 3),
+    item('graded', '2026-12-10', 4),
+    item('returned', '2026-12-10', 5),
+    item('draft', '2026-12-20', 1),
+    item('undated', '')
+  ];
+  assert.deepEqual(filterAssignments(rows, 'all', now).map(row => row.id), rows.map(row => row.id));
+  assert.deepEqual(filterAssignments(rows, 'pending', now).map(row => row.id), ['pending', 'undated']);
+  assert.deepEqual(filterAssignments(rows, 'overdue', now).map(row => row.id), ['overdue']);
+  assert.deepEqual(filterAssignments(rows, 'submitted', now).map(row => row.id), ['submitted', 'graded', 'returned']);
+  assert.deepEqual(filterAssignments(rows, 'unknown', now).map(row => row.id), rows.map(row => row.id));
+  assert.equal(assignmentStatus({ learningTaskState: 5 }, now), 'submitted');
+  assert.equal(assignmentStatus({ learningTaskState: 1 }, now), 'unpublished');
 });
 
 test('Pin and personal checkoffs store only IDs in the local account and never affect school state', t => {

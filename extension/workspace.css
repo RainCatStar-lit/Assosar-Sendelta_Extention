@@ -1,13 +1,13 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 :root{--ui-font-default:-apple-system,BlinkMacSystemFont,"Segoe UI Variable","Segoe UI","PingFang SC","Microsoft YaHei UI","Microsoft YaHei",sans-serif;--ui-font-scale:1;color-scheme:light dark;font:14px/1.5 var(--ui-font-default);font-size:calc(14px * var(--ui-font-scale, 1))}
-body{font:inherit;font-family:var(--ui-font,var(--ui-font-default));font-weight:var(--ui-font-weight,500);--bg:#f4f6fa;--ink:#191b22;--muted:#697485;--soft:#f1f4f8;--blue:#066ddc;--green:#148451;--orange:#bf5d09;--red:#d63e36;--card:#fff;--line:#e4e8f0;--sidebar:#edf1f7;--shadow:0 3px 14px #26355208,0 1px 3px #16315406;--rail:230px;--gap:20px;--tint:color-mix(in srgb,var(--blue) 11%,transparent);--ui-radius:21px;color-scheme:light;margin:0;color:var(--ink);background-color:var(--bg);overflow:hidden}
+body{font:inherit;font-family:var(--ui-font,var(--ui-font-default));font-weight:var(--ui-font-weight,500);--bg:#f4f6fa;--ink:#191b22;--muted:#697485;--soft:#f1f4f8;--blue:#066ddc;--green:#148451;--orange:#bf5d09;--red:#d63e36;--card:#fff;--line:#e4e8f0;--sidebar:#edf1f7;--shadow:0 3px 14px #26355208,0 1px 3px #16315406;--rail:230px;--gap:20px;--tint:color-mix(in srgb,var(--blue) 11%,transparent);--ui-radius:21px;--theme-scheme:light;color-scheme:light;margin:0;color:var(--ink);background-color:var(--bg);overflow:hidden}
 body[data-skin=pine]{--bg:#f2f6f5;--sidebar:#e7efec;--blue:#057760;--line:#dbe6e1;--soft:#eef5f1}
 body[data-skin=cream]{--bg:#f9f6f0;--sidebar:#f0ece3;--soft:#f8f5ef;--line:#ede5d9;--card:#fffefb;--ink:#26211f}
 /* paper was listed in SKINS but had no rule, so choosing 浅色 looked broken. */
 body[data-skin=paper]{--bg:#faf7f2;--sidebar:#f2ece3;--soft:#f7f2ea;--line:#e7dfd1;--card:#fffdf9;--ink:#2a2520;--muted:#7d7368;color-scheme:light}
-body[data-skin=midnight]{color-scheme:dark}
-@media(prefers-color-scheme:dark){body:not([data-skin]){color-scheme:dark}}
+body[data-skin=midnight]{--theme-scheme:dark;color-scheme:dark}
+@media(prefers-color-scheme:dark){body:not([data-skin]){--theme-scheme:dark;color-scheme:dark}}
 @supports (color:light-dark(red,blue)){
  body:not([data-skin]),body[data-skin=midnight]{--bg:light-dark(#f4f6fa,#131419);--ink:light-dark(#191b22,#f3f5fc);--muted:light-dark(#667284,#a6aec2);--soft:light-dark(#f1f4f8,#30323b);--blue:light-dark(#066ddc,#62afff);--green:light-dark(#148451,#60dca0);--orange:light-dark(#bf5d09,#ffb671);--red:light-dark(#d63e36,#ff867b);--card:light-dark(#fff,#202229);--line:light-dark(#e4e8f0,#353741);--sidebar:light-dark(#edf1f7,#1b1c23)}
 }
@@ -315,3 +315,59 @@ dialog::backdrop,#scrim{background:#18233c38;backdrop-filter:blur(6px)}
 @media(max-width:353px){#mobile-find{display:none}#sheet{padding-inline:9px}.a-dot{display:none}.a-next .a-more{right:12px}.a-when{max-width:86%}.home-grid .a-block{padding:13px}#topbar{gap:6px}.a-deadline{font-size:calc(11px * var(--ui-font-scale, 1))}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 /* Keep the title's vertical slide subtle; opacity does the heavy lifting. */
+
+/* Clock opacity control and appearance density chips. */
+.a-next .a-clock{opacity:var(--a-clock-opacity,1)}
+.clock-options .clock-opacity{margin-top:2px;gap:0}
+.clock-options .clock-opacity label{flex:1 1 100%;max-width:480px;grid-template-columns:auto minmax(140px,1fr) 5ch}
+.appearance-block{display:grid;gap:8px;margin-top:16px}
+.appearance-label{font-size:calc(13px * var(--ui-font-scale, 1));font-weight:600}
+.appearance-block .muted{font-size:calc(12px * var(--ui-font-scale, 1))}
+.appearance-flat{margin-top:14px}
+.appearance-flat .muted{font-size:calc(12px * var(--ui-font-scale, 1))}
+
+/* Compact density: reduce padding and row height without changing type size. */
+body[data-density=compact]{--gap:14px}
+body[data-density=compact] .a-block,body[data-density=compact] .card{padding:15px 17px}
+body[data-density=compact] .view-settings .settings-fold{padding:0}
+body[data-density=compact] .settings-summary{padding:14px 17px}
+body[data-density=compact] .settings-body{padding:13px 17px 16px}
+body[data-density=compact] .home-grid{gap:14px}
+body[data-density=compact] .home-grid>.a-block{padding:14px 18px}
+body[data-density=compact] .home-grid .a-next{padding:19px 23px 18px;min-height:196px}
+body[data-density=compact] .a-next h2{font-size:calc(clamp(22px,2.1vw,31px) * var(--ui-font-scale, 1));margin:11px 0 8px}
+body[data-density=compact] .a-next .a-more{top:14px;right:16px}
+body[data-density=compact] .a-when{font-size:calc(13px * var(--ui-font-scale, 1))}
+body[data-density=compact] .a-countdown{margin-top:16px;padding:5px 12px}
+body[data-density=compact] .a-chart{min-height:94px;padding-top:4px}
+body[data-density=compact] .home-grid .a-line{height:34px}
+body[data-density=compact] .a-agenda-list{max-height:142px}
+body[data-density=compact] .a-task{padding:8px 4px;min-height:54px}
+body[data-density=compact] .a-task{gap:10px}
+body[data-density=compact] .view-settings .bg-preset{gap:6px;padding:6px}
+body[data-density=compact] .bg-presets{gap:9px}
+body[data-density=compact] .view-settings .a-flex+.a-flex,body[data-density=compact] .view-settings .a-flex+p{margin-top:12px}
+body[data-density=compact] .sort-row{padding-block:4px}
+body[data-density=compact] .sort-row button{padding:4px 9px}
+body[data-density=compact] #shell-view-assignments .task-toolbar{margin-bottom:11px;gap:10px}
+body[data-density=compact] #shell-view-assignments .metric{padding:5px 10px}
+body[data-density=compact] #shell-view-assignments .task-row{padding:7px 9px;gap:1px}
+body[data-density=compact] #shell-view-assignments .subject h3{padding:6px 9px 2px}
+body[data-density=compact] #shell-view-assignments #list{padding-top:3px}
+body[data-density=compact] #shell-view-assignments #detail{scroll-padding-block:var(--task-pad) 88px}
+body[data-density=compact] #shell-view-assignments .detail-heading{padding-top:18px}
+body[data-density=compact] #shell-view-assignments .task-actions{margin-bottom:6px}
+body[data-density=compact] #shell-view-assignments .segment{margin-top:12px;padding-top:12px}
+body[data-density=compact] #shell-view-assignments .attachments li,body[data-density=compact] #shell-view-assignments .queue li:not(.muted),body[data-density=compact] #shell-view-assignments #teacher-feedback,body[data-density=compact] #shell-view-assignments #submit-answer{padding:8px 11px}
+body[data-density=compact] #shell-view-assignments .download-box{padding:9px 11px;gap:6px}
+body[data-density=compact] #shell-view-assignments #draft{min-height:76px;padding:9px 11px}
+body[data-density=compact] #shell-view-assignments #drop{padding:11px 9px}
+body[data-density=compact] #shell-view-assignments .submission{padding-top:11px;padding-bottom:11px}
+body[data-density=compact] #shell-view-assignments .list-card .section-head{padding:12px 14px 8px}
+@media(max-width:480px){
+ body[data-density=compact] .settings-summary{padding:12px 14px}
+ body[data-density=compact] .settings-body{padding:12px 14px}
+ body[data-density=compact] .a-block,body[data-density=compact] .card{padding:12px 14px}
+ body[data-density=compact] .home-grid>.a-block{padding:12px 14px}
+ body[data-density=compact] .home-grid .a-next{padding:17px 19px 16px;min-height:210px}
+}

@@ -17,7 +17,7 @@ export const MODULES = [
 ];
 
 export const SKINS = [
-  { id: 'system', name: '跟随系统', note: '随系统明暗切换' },
+  { id: 'system', name: '跟随系统主题', note: '随系统明暗切换' },
   { id: 'midnight', name: '深色', note: '低亮度深色' },
   { id: 'paper', name: '浅色', note: '暖白纸感' },
   { id: 'pine', name: '松间', note: '低饱和绿灰' },
@@ -40,6 +40,13 @@ export const FONT_SIZE_DEFAULT = 14;
 export const FONT_WEIGHT_MIN = 400;
 export const FONT_WEIGHT_MAX = 700;
 export const FONT_WEIGHT_DEFAULT = 500;
+export const DENSITIES = [
+  { id: 'normal', name: '标准', note: '默认间距' },
+  { id: 'compact', name: '紧凑', note: '更紧凑的列表与卡片' }
+];
+export const CLOCK_OPACITY_MIN = 0.2;
+export const CLOCK_OPACITY_MAX = 1;
+export const CLOCK_OPACITY_DEFAULT = 1;
 
 export const BUILTIN_WALLPAPERS = [
   { id: 'yuxiachengqi', name: '余霞成绮', note: '极光夜空与落日海滩', file: 'wallpaper-yuxia.jpg', thumb: 'wallpaper-yuxia-thumb.jpg' },
@@ -90,7 +97,8 @@ export function defaultPrefs() {
     font: '',
     fontSize: FONT_SIZE_DEFAULT,
     fontWeight: FONT_WEIGHT_DEFAULT,
-    clock: { show: true, format: 'hm' },
+    density: 'normal',
+    clock: { show: true, format: 'hm', opacity: CLOCK_OPACITY_DEFAULT },
     background: { scrim: 0.55, glass: 0.30, label: '', builtin: '' }
   };
 }
@@ -118,11 +126,18 @@ export function normalizePrefs(value) {
   const font = normalizeFont(value.font);
   const fontSize = Number.isFinite(value.fontSize) ? clamp(Math.round(value.fontSize), FONT_SIZE_MIN, FONT_SIZE_MAX) : base.fontSize;
   const fontWeight = Number.isFinite(value.fontWeight) ? clamp(Math.round(value.fontWeight / 50) * 50, FONT_WEIGHT_MIN, FONT_WEIGHT_MAX) : base.fontWeight;
-  const clock = { show: value.clock?.show !== false, format: value.clock?.format === 'hms' ? 'hms' : 'hm' };
+  const density = DENSITIES.some(item => item.id === value.density) ? value.density : base.density;
+  const clock = {
+    show: value.clock?.show !== false,
+    format: value.clock?.format === 'hms' ? 'hms' : 'hm',
+    opacity: Number.isFinite(value.clock?.opacity)
+      ? Math.round(clamp(value.clock.opacity, CLOCK_OPACITY_MIN, CLOCK_OPACITY_MAX) * 20) / 20
+      : base.clock.opacity
+  };
   const scrim = Number.isFinite(value.background?.scrim) ? clamp(value.background.scrim, 0, 0.9) : base.background.scrim;
   const glass = Number.isFinite(value.background?.glass) ? clamp(value.background.glass, 0, 1) : base.background.glass;
   const builtin = BUILTIN_WALLPAPERS.some(item => item.id === value.background?.builtin) ? value.background.builtin : '';
-  return { order, enabled, skin, radius, flat, font, fontSize, fontWeight, clock, background: { scrim, glass, label: typeof value.background?.label === 'string' ? value.background.label.slice(0, 120) : '', builtin } };
+  return { order, enabled, skin, radius, flat, font, fontSize, fontWeight, density, clock, background: { scrim, glass, label: typeof value.background?.label === 'string' ? value.background.label.slice(0, 120) : '', builtin } };
 }
 
 export function loadPrefs(storage = globalThis.localStorage) {

@@ -155,6 +155,8 @@ body[data-flat] :is(
   --surface:var(--card);
   --glint:transparent;
   --edge:var(--line);
+  color-scheme:var(--theme-scheme,light);
+  color:var(--ink);
   border-color:var(--line);
   background:var(--card);
   backdrop-filter:none;
@@ -255,6 +257,11 @@ body[data-flat] .range-options input::-webkit-slider-thumb {
   ):is(.round,.task-actions button)[aria-pressed=true]:hover:not(:disabled) {
     background-color:color-mix(in srgb,var(--blue) 26%,var(--card));
   }
+  body[data-flat] #sidebar #find:hover:not(:disabled),
+  body[data-flat] #sidebar #shell-nav .nav-item:hover:not(:disabled):not([aria-current=page]):not([aria-pressed=true]),
+  body[data-flat] #sidebar .side-end .nav-item:hover:not(:disabled):not([aria-current=page]):not([aria-pressed=true]) {
+    background-color:var(--card);
+  }
 body[data-flat] #sidebar #shell-nav .nav-item[aria-current=page]:hover,
 body[data-flat] #sidebar #shell-nav .nav-item[aria-pressed=true]:hover,
 body[data-flat] #sidebar .side-end .nav-item[aria-pressed=true]:hover {
@@ -262,11 +269,6 @@ body[data-flat] #sidebar .side-end .nav-item[aria-pressed=true]:hover {
 }
 }
 #shell-view-assignments .task-search { position:relative }
-#shell-view-assignments .task-search svg {
-  position:absolute;top:50%;left:13px;transform:translateY(-50%);z-index:1;
-  width:16px;height:16px;pointer-events:none;color:var(--muted);
-}
-body #shell-view-assignments .task-search #search[type=search] { padding-left:37px }
 body #sidebar .nav-item { border-radius:999px }
 body #sidebar #find { gap:5px;min-height:40px }
 body #sidebar #find kbd { opacity:.8 }
@@ -290,6 +292,41 @@ body #shell-view-assignments .submission {
 }
 body #shell-view-assignments .task-actions button[aria-pressed=true] { font-weight:650 }
 body #shell-view-assignments button.danger { color:var(--red) }
+
+/* Status filters sit straight on the wallpaper. Give them a solid card surface and
+   resolve colors with the theme's own light/dark scheme so they stay readable on
+   bright wallpapers and in flat mode. */
+body #sheet #shell-view-assignments .overview button.metric {
+  --lens:0;
+  color-scheme:var(--theme-scheme,light);
+  color:var(--muted);
+  background:var(--card);
+  border:1px solid color-mix(in srgb,var(--line) 86%,transparent);
+  border-radius:999px;
+  box-shadow:var(--shadow);
+  backdrop-filter:none;
+  text-shadow:none;
+}
+body #sheet #shell-view-assignments .overview button.metric strong { color:var(--ink) }
+body #sheet #shell-view-assignments .overview button.metric #stat-pending { color:var(--blue) }
+body #sheet #shell-view-assignments .overview button.metric #stat-overdue { color:var(--red) }
+body #sheet #shell-view-assignments .overview button.metric[aria-pressed=true] {
+  color:var(--card);
+  background:var(--blue);
+  border-color:var(--blue);
+  box-shadow:0 4px 14px color-mix(in srgb,var(--blue) 32%,transparent),var(--shadow);
+}
+body #sheet #shell-view-assignments .overview button.metric[aria-pressed=true] strong,
+body #sheet #shell-view-assignments .overview button.metric[aria-pressed=true] #stat-pending,
+body #sheet #shell-view-assignments .overview button.metric[aria-pressed=true] #stat-overdue {
+  color:var(--card);
+}
+body #sheet #shell-view-assignments .overview button.metric:hover:not(:disabled) {
+  background:color-mix(in srgb,var(--blue) 8%,var(--card));
+}
+body #sheet #shell-view-assignments .overview button.metric[aria-pressed=true]:hover:not(:disabled) {
+  background:color-mix(in srgb,var(--blue) 88%,var(--ink));
+}
 
 /* A search panel needs more diffusion than the single-line launcher. */
 body :is(#spotlight,#preview,#toast),body #alert-bar {

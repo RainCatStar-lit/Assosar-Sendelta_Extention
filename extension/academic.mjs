@@ -414,6 +414,7 @@ export function layoutTimetableRows(days) {
 
 function schedule(root, ctx, alive) {
   let offset = 0, ticket = 0, timer;
+  let stopPreview = () => {};
   let gap = loadChipGap();
   root.style.setProperty('--ac-gap', gap + 'px');
   let listMode = root.clientWidth > 0 && root.clientWidth < 820;
@@ -428,6 +429,7 @@ function schedule(root, ctx, alive) {
   };
   const reload = async force => {
     clearInterval(timer);
+    stopPreview();
     const id = ++ticket, base = monday(offset);
     const current = () => alive() && id === ticket;
     const title = heading(`${day(base).slice(0, 4)} 年  ${short(base)} – ${short(base + 6 * DAY)}`);
@@ -496,35 +498,162 @@ function schedule(root, ctx, alive) {
       ] };
     });
     const today = midnight(Date.now());
-    const focus = group('ac-focus'), details = panel(), board = group('ac-board');
-    details.hidden = true;
+    const focus = group('ac-focus'), board = group('ac-board');
     const timed = entries.filter(e => !e.allDay);
     const chips = new Map();
-    const close = action('收起', () => { details.hidden = true; });
     const partsOf = e => e.parts ?? [e];
     const placesOf = e => [...new Set(partsOf(e).map(p => p.place).filter(Boolean))];
     const teachersOf = e => [...new Set(partsOf(e).map(p => p.teacher).filter(Boolean))];
     const adjustmentsOf = e => [...new Set(partsOf(e).map(p => p.adjustment).filter(Boolean))];
     const remarksOf = e => [...new Set(partsOf(e).map(p => p.remark).filter(Boolean))];
-    function show(e) {
+    // Floating preview lives on document.body so view transforms, scroll
+    // containers and narrow timetable columns cannot clip or reposition it.
+    const popover = group('ac-course-popover');
+    popover.id = 'ac-course-popover';
+    popover.hidden = true;
+    popover.setAttribute('role', 'tooltip');
+    popover.setAttribute('aria-label', '课程详情');
+    const popTitle = el('strong', 'ac-pop-title');
+    const popClose = el('button', 'ac-pop-close', '×');
+    popClose.type = 'button';
+    popClose.setAttribute('aria-label', '关闭课程预览');
+    const popBody = group('ac-pop-body');
+    const popHead = group('ac-pop-head');
+    popHead.append(popTitle, popClose);
+    popover.append(popHead, popBody);
+    let previewChip = null, previewPinned = false, previewHoverTimer = 0, previewHideTimer = 0;
+    function fillPreview(e) {
       const parts = partsOf(e);
-      const info = [e.allDay ? '全天' : clock(e.start) + ' – ' + clock(e.end),
-        placesOf(e).join(' / '), teachersOf(e).join(' / ')].filter(Boolean).join('  ·  ');
-      details.replaceChildren(bar(heading(e.name), close),
-        note(short(e.start) + '  ·  ' + info + (parts.length > 1 ? '  ·  连堂 ' + parts.length + ' 节' : '')));
-      if (parts.length > 1) details.append(note('连堂：' + parts.map(p => clock(p.start) + '–' + clock(p.end)).join('、')));
-      for (const mark of adjustmentsOf(e)) details.append(el('p', 'ac-warn', '调课标记 ' + mark + '，具体安排请以校宝为准。'));
-      for (const remark of remarksOf(e)) details.append(el('p', 'ac-remark', remark));
-      details.hidden = false;
-      details.scrollIntoView({ block: 'nearest' });
+      const weekday = '周' + weekdays[(new Date(e.start + CST).getUTCDay() + 6) % 7];
+      const when = group('ac-pop-when');
+      when.append(el('strong', '', e.allDay ? '全天' : clock(e.start) + ' – ' + clock(e.end)),
+        el('span', '', short(e.start) + ' · ' + weekday + (parts.length > 1 ? ' · 连堂 ' + parts.length + ' 节' : '')));
+      popBody.replaceChildren(when);
+      const places = placesOf(e), teachers = teachersOf(e);
+      if (places.length || teachers.length) {
+        const facts = group('ac-pop-facts');
+        for (const [label, list] of [['地点', places], ['教师', teachers]]) {
+          if (!list.length) continue;
+          const fact = group('ac-pop-fact');
+          fact.append(el('span', '', label), el('strong', '', list.join(' / ')));
+          facts.append(fact);
+        }
+        popBody.append(facts);
+      }
+      if (parts.length > 1) {
+        popBody.append(el('p', 'ac-pop-parts', '连堂：' + parts.map(p =>
+          clock(p.start) + '–' + clock(p.end) + (places.length > 1 && p.place ? ' · ' + p.place : '')).join('、')));
+      }
+      for (const mark of adjustmentsOf(e)) popBody.append(el('p', 'ac-pop-warn', '调课标记 ' + mark + '，具体安排请以校宝为准。'));
+      for (const remark of remarksOf(e)) popBody.append(el('p', 'ac-pop-remark', remark));
     }
+    function placePreview() {
+      if (popover.hidden || !previewChip) return;
+      const rect = previewChip.getBoundingClientRect();
+      if (!previewChip.isConnected || rect.bottom < 0 || rect.top > innerHeight || rect.right < 0 || rect.left > innerWidth) {
+        closePreview();
+        return;
+      }
+      const margin = 10, gap = 8;
+      const width = popover.offsetWidth, height = popover.offsetHeight;
+      let left = rect.left + rect.width / 2 - width / 2;
+      left = Math.max(margin, Math.min(left, innerWidth - width - margin));
+      let top = rect.bottom + gap;
+      if (top + height > innerHeight - margin) {
+        const above = rect.top - gap - height;
+        top = above >= margin ? above : Math.max(margin, innerHeight - height - margin);
+      }
+      popover.style.left = Math.round(left) + 'px';
+      popover.style.top = Math.round(top) + 'px';
+    }
+    function openPreview(e, b, pinned) {
+      clearTimeout(previewHoverTimer);
+      clearTimeout(previewHideTimer);
+      if (previewChip && previewChip !== b) {
+        previewChip.removeAttribute('aria-describedby');
+        previewChip.setAttribute('aria-expanded', 'false');
+      }
+      if (previewChip !== b || popover.hidden) fillPreview(e);
+      previewChip = b;
+      previewPinned = pinned;
+      b.setAttribute('aria-describedby', popover.id);
+      b.setAttribute('aria-expanded', 'true');
+      popover.hidden = false;
+      placePreview();
+    }
+    function closePreview(restore = false) {
+      clearTimeout(previewHoverTimer);
+      clearTimeout(previewHideTimer);
+      if (previewChip) {
+        previewChip.removeAttribute('aria-describedby');
+        previewChip.setAttribute('aria-expanded', 'false');
+        if (restore) previewChip.focus({ preventScroll: true });
+      }
+      previewChip = null;
+      previewPinned = false;
+      popover.hidden = true;
+    }
+    function scheduleHide(delay = 170) {
+      clearTimeout(previewHideTimer);
+      previewHideTimer = setTimeout(() => { if (!previewPinned) closePreview(); }, delay);
+    }
+    function attachPreview(e, b) {
+      b.setAttribute('aria-haspopup', 'true');
+      b.setAttribute('aria-expanded', 'false');
+      b.addEventListener('pointerenter', event => {
+        if (event.pointerType && event.pointerType !== 'mouse') return;
+        clearTimeout(previewHideTimer);
+        if (!popover.hidden && previewPinned) return;
+        clearTimeout(previewHoverTimer);
+        previewHoverTimer = setTimeout(() => openPreview(e, b, false), 140);
+      });
+      b.addEventListener('pointerleave', () => {
+        clearTimeout(previewHoverTimer);
+        if (!previewPinned) scheduleHide();
+      });
+      b.addEventListener('focus', () => {
+        if (typeof b.matches === 'function' && b.matches(':focus-visible')) openPreview(e, b, false);
+      });
+      b.addEventListener('blur', () => { if (!previewPinned) scheduleHide(100); });
+    }
+    const onPreviewPointerDown = event => {
+      if (popover.hidden) return;
+      if (popover.contains(event.target) || (previewChip && previewChip.contains(event.target))) return;
+      closePreview();
+    };
+    const onPreviewKeyDown = event => {
+      if (event.key !== 'Escape' || popover.hidden) return;
+      event.stopPropagation();
+      closePreview(true);
+    };
+    const onPreviewViewportChange = () => { if (!popover.hidden) placePreview(); };
+    popClose.addEventListener('click', () => closePreview(true));
+    popover.addEventListener('pointerenter', () => { clearTimeout(previewHideTimer); });
+    popover.addEventListener('pointerleave', () => { if (!previewPinned) scheduleHide(); });
+    document.addEventListener('pointerdown', onPreviewPointerDown, true);
+    document.addEventListener('keydown', onPreviewKeyDown);
+    window.addEventListener('resize', onPreviewViewportChange);
+    window.addEventListener('scroll', onPreviewViewportChange, true);
+    document.body.append(popover);
+    stopPreview = () => {
+      closePreview();
+      document.removeEventListener('pointerdown', onPreviewPointerDown, true);
+      document.removeEventListener('keydown', onPreviewKeyDown);
+      window.removeEventListener('resize', onPreviewViewportChange);
+      window.removeEventListener('scroll', onPreviewViewportChange, true);
+      popover.remove();
+    };
     function chip(e) {
       if (e.task) {
         const b = action('', () => ctx.openTask(e.id), 'ac-chip ac-due');
         b.append(el('small', '', clock(e.start) + ' 截止'), el('b', '', e.name));
         return b;
       }
-      const b = action('', () => show(e), 'ac-chip ac-tone-' + (hash(e.name) % 5));
+      const b = action('', () => {
+        if (!popover.hidden && previewPinned && previewChip === b) closePreview();
+        else openPreview(e, b, true);
+      }, 'ac-chip ac-tone-' + (hash(e.name) % 5));
+      attachPreview(e, b);
       const places = placesOf(e).join(' / '), teachers = teachersOf(e).join(' / ');
       b.setAttribute('aria-label', [
         e.allDay ? '全天' : clock(e.start) + ' – ' + clock(e.end), e.name, places, teachers,
@@ -540,7 +669,7 @@ function schedule(root, ctx, alive) {
     }
     const header = d => group('ac-day' + (d.date === today ? ' ac-today' : ''), note(d.label), el('strong', '', short(d.date)));
     let marker, axis = null;
-    body.replaceChildren(focus, details);
+    body.replaceChildren(focus);
     focus.hidden = offset !== 0;
     if (!entries.length) body.append(note('校宝没有返回这一周的课程。'));
     if (listMode) {
@@ -679,6 +808,7 @@ function schedule(root, ctx, alive) {
   return () => {
     ticket++;
     clearInterval(timer);
+    stopPreview();
     observer?.disconnect();
     window.removeEventListener('resize', onResize);
   };

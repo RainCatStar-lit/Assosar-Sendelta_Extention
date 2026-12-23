@@ -22,7 +22,7 @@ export function safeDownloadFilename(name) {
   return stem.replace(/[. ]+$/g, '') + extension;
 }
 
-export function mountAttachments({ getItems, getAccount, verifyAccount }) {
+export function mountAttachments({ getItems, getAccount, verifyAccount, getTask }) {
   const $ = (id) => document.getElementById(`batch-${id}`);
   const subject = $('subject'), pending = $('pending-only'), others = $('include-others');
   const previewButton = $('preview'), cancelButton = $('cancel'), downloadButton = $('download'), selectAllButton = $('select-all');
@@ -128,9 +128,19 @@ export function mountAttachments({ getItems, getAccount, verifyAccount }) {
     const includeOther = others.checked;
     const pendingOnly = pending.checked;
     const chosen = subject.value === '' ? groups : [groups[Number(subject.value)]];
-    const tasks = chosen.flatMap(group => (group?.items || [])
-      .filter(item => !pendingOnly || item.learningTaskState === 2)
-      .map(item => ({ item, subjectName: group.name })));
+      const tasks = chosen.flatMap(group => (group?.items || [])
+        .filter(item => !pendingOnly || item.learningTaskState === 2)
+        .map(item => ({ item, subjectName: group.name })));
+    const openTask = typeof getTask === 'function' ? getTask() : null;
+    const openId = openTask?.id == null ? '' : String(openTask.id);
+    const openSubject = openId
+      ? (groups.find(group => group.items.some(item => String(item.id) === openId))?.name || '')
+      : '';
+    const order = ({ item, subjectName }) => {
+      if (openId && String(item.id) === openId) return 0;
+      if (openSubject && subjectName === openSubject) return 1;
+      return 2;
+    };
     updateControls();
     let failures = 0;
     const found = [];
@@ -158,6 +168,7 @@ export function mountAttachments({ getItems, getAccount, verifyAccount }) {
         }
       }
       if (!current(ticket, owner)) return;
+      found.sort((a, b) => order(a) - order(b));
       for (const { item, subjectName, attachment } of found) addRow(item, subjectName, attachment);
       detailFailures = failures;
       previewOwner = owner;

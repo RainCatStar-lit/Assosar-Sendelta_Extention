@@ -32,11 +32,18 @@
   .task-toolbar { margin-bottom: 16px; gap: 14px; }
   .overview { gap: 8px clamp(16px, 2.2cqi, 30px); }
   .metric {
-    display: flex; gap: 8px; align-items: baseline;
-    color: var(--muted); font-size:calc(13px * var(--ui-font-scale, 1)); font-weight: 500;
+    display: inline-flex; gap: 8px; align-items: baseline;
+    padding: 7px 12px; border: 1px solid transparent; border-radius: 12px;
+    background: transparent; box-shadow: none; white-space: nowrap;
+    color: var(--muted); font-size:calc(13px * var(--ui-font-scale, 1)); font-weight: 550;
     strong { color: var(--ink); font-size:calc(20px * var(--ui-font-scale, 1)); letter-spacing: -.025em; font-variant-numeric: tabular-nums; }
     #stat-pending { color: var(--blue); }
     #stat-overdue { color: var(--red); }
+    &:hover:not(:disabled) { background: var(--soft); }
+    &[aria-pressed=true] {
+      color: var(--ink); background: var(--card);
+      border-color: color-mix(in srgb, var(--blue) 30%, var(--line)); box-shadow: var(--shadow);
+    }
   }
   .syncbar { gap: 16px; justify-content: end; }
   .sync-copy { text-align: right; }
