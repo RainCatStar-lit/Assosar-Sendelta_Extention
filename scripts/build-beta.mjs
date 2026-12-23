@@ -71,7 +71,7 @@ export async function buildBeta(root) {
   };
   const manifest = JSON.parse((await load('extension/manifest.json')).toString('utf8'));
   const version = manifest.version_name;
-  if (manifest.manifest_version !== 3 || !/^\d+\.\d+\.\d+(?:-(?:(?:beta|a)\.\d+|b\d+))?$/.test(version) || manifest.version !== version.split('-')[0]) throw new Error('Expected matching MV3 version label');
+  if (manifest.manifest_version !== 3 || !/^\d+\.\d+\.\d+(?:-(?:(?:beta|a)[.-]\d+|b\d+))?$/.test(version) || manifest.version !== version.split('-')[0]) throw new Error('Expected matching MV3 version label');
   const mappings = [
     ...EXTENSION_FILES.map(name => [`extension/${name}`, `extension/${name}`]),
     ['LICENSE', 'LICENSE'],

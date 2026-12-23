@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  MODULES, SKINS, FONT_PRESETS, FONT_SIZE_MIN, FONT_SIZE_MAX, FONT_SIZE_DEFAULT, FONT_WEIGHT_MIN, FONT_WEIGHT_MAX, FONT_WEIGHT_DEFAULT, BUILTIN_WALLPAPERS, STORAGE_KEY, defaultPrefs, normalizePrefs, normalizeFont, fontFamily, loadPrefs, savePrefs,
+  MODULES, SKINS, FONT_PRESETS, FONT_SIZE_MIN, FONT_SIZE_MAX, FONT_SIZE_DEFAULT, FONT_WEIGHT_MIN, FONT_WEIGHT_MAX, FONT_WEIGHT_DEFAULT, DENSITIES, CLOCK_OPACITY_MIN, CLOCK_OPACITY_MAX, CLOCK_OPACITY_DEFAULT, BUILTIN_WALLPAPERS, STORAGE_KEY, defaultPrefs, normalizePrefs, normalizeFont, fontFamily, loadPrefs, savePrefs,
   orderedModules, visibleModules, viewableModules, toggleModule, moveModule
 } from '../extension/features.mjs';
 
@@ -109,14 +109,26 @@ test('custom corner radius defaults, clamps and persists with preferences', () =
 
 test('home clock settings default, validate and persist with preferences', () => {
   const store=memoryStorage();
-  assert.deepEqual(defaultPrefs().clock,{show:true,format:'hm'});
-  assert.deepEqual(normalizePrefs({clock:{show:false,format:'hms'}}).clock,{show:false,format:'hms'});
-  assert.deepEqual(normalizePrefs({clock:{show:false,format:'unknown'}}).clock,{show:false,format:'hm'});
-  assert.deepEqual(normalizePrefs({clock:{show:'false'}}).clock,{show:true,format:'hm'});
-  assert.deepEqual(normalizePrefs({}).clock,{show:true,format:'hm'});
-  const prefs=defaultPrefs();prefs.clock={show:true,format:'hms'};
+  assert.deepEqual(defaultPrefs().clock,{show:true,format:'hm',opacity:CLOCK_OPACITY_DEFAULT});
+  assert.deepEqual(normalizePrefs({clock:{show:false,format:'hms',opacity:0.5}}).clock,{show:false,format:'hms',opacity:0.5});
+  assert.deepEqual(normalizePrefs({clock:{show:false,format:'unknown'}}).clock,{show:false,format:'hm',opacity:1});
+  assert.deepEqual(normalizePrefs({clock:{show:'false'}}).clock,{show:true,format:'hm',opacity:1});
+  assert.deepEqual(normalizePrefs({}).clock,{show:true,format:'hm',opacity:1});
+  assert.equal(normalizePrefs({clock:{opacity:0}}).clock.opacity,CLOCK_OPACITY_MIN);
+  assert.equal(normalizePrefs({clock:{opacity:9}}).clock.opacity,CLOCK_OPACITY_MAX);
+  assert.equal(normalizePrefs({clock:{opacity:0.333}}).clock.opacity,0.35);
+  const prefs=defaultPrefs();prefs.clock={show:true,format:'hms',opacity:0.6};
   savePrefs(prefs,store);
-  assert.deepEqual(loadPrefs(store).clock,{show:true,format:'hms'});
+  assert.deepEqual(loadPrefs(store).clock,{show:true,format:'hms',opacity:0.6});
+});
+
+test('interface density defaults to normal and validates against the known presets', () => {
+  assert.deepEqual(DENSITIES.map(item => item.id), ['normal', 'compact']);
+  assert.equal(defaultPrefs().density, 'normal');
+  assert.equal(normalizePrefs({}).density, 'normal');
+  assert.equal(normalizePrefs({ density: 'compact' }).density, 'compact');
+  assert.equal(normalizePrefs({ density: 'ultra' }).density, 'normal');
+  assert.equal(normalizePrefs({ density: null }).density, 'normal');
 });
 
 test('custom font setting sanitizes, validates and persists with preferences', () => {

@@ -31,6 +31,23 @@ const minute = 60_000;
 const day = 24 * 60 * minute;
 export const schoolDay = ms => Math.floor((ms + 8 * 60 * minute) / day);
 
+export const ASSIGNMENT_STATUSES = ['all', 'pending', 'overdue', 'submitted'];
+
+export function assignmentStatus(item, now = Date.now()) {
+  const state = item?.learningTaskState;
+  if (state === 2) {
+    const due = deadlineTime(item.endTime);
+    return Number.isFinite(due) && due < now ? 'overdue' : 'pending';
+  }
+  return [3, 4, 5].includes(state) ? 'submitted' : 'unpublished';
+}
+
+export function filterAssignments(items, status = 'all', now = Date.now()) {
+  const list = Array.isArray(items) ? items : [];
+  if (status === 'all' || !ASSIGNMENT_STATUSES.includes(status)) return list;
+  return list.filter(item => assignmentStatus(item, now) === status);
+}
+
 export function relativeDue(due, now, precise = false) {
   if (!Number.isFinite(due)) return '';
   const ms = due - now;

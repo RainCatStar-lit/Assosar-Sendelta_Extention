@@ -4,7 +4,7 @@ import { readCache, writeCache, readDraft, writeDraft, listUploads, putUpload, d
 import { mountAttachments } from './attachments.mjs';
 import { attachmentUrl, chooseDownloadDirectory, directoryLabel, downloadToDirectory, getDownloadDirectory, hasDirectoryPermission, openDownloadPage } from './downloads.mjs';
 import { pendingUploads, uploadQueue } from './uploads.mjs';
-import { readMarks, toggleMark, clearMarks, groupByDate, relativeDue, nextPending, schoolDay } from './assignment.mjs';
+import { readMarks, toggleMark, clearMarks, groupByDate, relativeDue, nextPending, schoolDay, ASSIGNMENT_STATUSES, assignmentStatus, filterAssignments } from './assignment.mjs';
 import { mountShell } from './shell.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -34,12 +34,13 @@ let busy = false, detailBusy = false, ready = false, localReady = false, epoch =
 let draftWrite = Promise.resolve();
 let lockBlocked = false, lockPending = false;
 let marks = readMarks(null), upcoming;
+let statusFilter = 'pending';
 let uploading = null;
 let listDay, nextChange = Infinity, lastMinute;
 const countdowns = [];
 let reminderEnabled = false, reminderKnown = false, reminderBusy = false, reminderTicket = 0;
 let detailAttachments = [], downloadDirectory = null, downloadDirLoaded = false, downloadBusy = false;
-const resetAttachments = mountAttachments({ getItems: () => cache?.items ?? [], getAccount: () => account, verifyAccount });
+const resetAttachments = mountAttachments({ getItems: () => cache?.items ?? [], getAccount: () => account, verifyAccount, getTask: () => task });
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -51,7 +52,20 @@ function say(id, text = '', error = false) {
   $(id).textContent = text;
   $(id).dataset.error = String(error);
 }
-function describe(error) { return error?.message || '发生未知错误，请重试。'; }
+function statusButtons() {
+  return typeof document.querySelectorAll === 'function' ? [...document.querySelectorAll('.overview [data-status]')] : [];
+}
+function describe(error) {
+  const message = error?.message || '';
+  if (/extension context invalidated/i.test(message)) return '扩展刚刚重新载入，当前页面已与扩展断开。请关闭本页后重新从校宝打开学习空间。';
+  return message || '发生未知错误，请重试。';
+}
+function syncFailure(error, cached) {
+  const message = error?.code === 'auth'
+    ? '未连接校宝。已保存的本机草稿、附件和设置仍可使用；连接后点「同步作业」即可更新。'
+    : describe(error);
+  return message + (cached ? ' 当前显示上次同步的缓存。' : '');
+}
 function descriptionText(value) {
   if (!/<\/?[a-z][\w-]*(?:\s[^>]*|\/?)>/i.test(value)) return value;
   // The fragment stays in an inert template. Never move its nodes into the live page.
@@ -95,7 +109,7 @@ async function loadReminder() {
   const ticket = ++reminderTicket;
   reminderBusy = reminderKnown = reminderEnabled = false;
   reminderControls();
-  if (!owner) { say('reminder-status', '请先登录校宝并刷新作业。'); return; }
+  if (!owner) { say('reminder-status', '未连接校宝。连接并同步作业后才能检查提醒。'); return; }
   say('reminder-status', '正在读取提醒设置…');
   try {
     const response = await chrome.runtime.sendMessage({ type: 'reminders:get', account: owner });
@@ -155,7 +169,7 @@ function controls() {
   $('task-pin').disabled = $('task-done').disabled = blocked || !task;
   $('next-pending').disabled = blocked || !upcoming;
   $('search').disabled = blocked || !cache;
-  $('pending-only').disabled = blocked || !cache;
+  for (const button of statusButtons()) button.disabled = blocked || !cache;
   $('sort-mode').disabled = blocked || !cache;
   reminderControls();
   $('clear').disabled = blocked || !account;
@@ -330,11 +344,16 @@ function renderList() {
     const due = deadlineTime(item.endTime);
     if (due >= now) nextChange = Math.min(nextChange, due);
   }
-  const counts = itemsForStats ? [itemsForStats.length,
-    itemsForStats.filter(item => item.learningTaskState === 2).length,
-    itemsForStats.filter(item => item.learningTaskState === 2 && deadlineTime(item.endTime) < now).length,
-    itemsForStats.filter(item => [3, 4, 5].includes(item.learningTaskState)).length] : ['—', '—', '—', '—'];
+  const counts = itemsForStats ? [
+    itemsForStats.length,
+    itemsForStats.filter(item => assignmentStatus(item, now) === 'pending').length,
+    itemsForStats.filter(item => assignmentStatus(item, now) === 'overdue').length,
+    itemsForStats.filter(item => assignmentStatus(item, now) === 'submitted').length
+  ] : ['—', '—', '—', '—'];
   ['stat-total', 'stat-pending', 'stat-overdue', 'stat-submitted'].forEach((id, index) => { $(id).textContent = String(counts[index]); });
+  for (const button of statusButtons()) {
+    button.setAttribute('aria-pressed', String(button.dataset.status === statusFilter));
+  }
   $('list-count').textContent = '等待同步';
   if (!cache) {
     $('summary').textContent = '尚未加载作业';
@@ -343,11 +362,10 @@ function renderList() {
     const { semester, items, updatedAt } = cache;
     $('summary').textContent = (semester.name || '本学期') + ' · ' + new Date(updatedAt).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) + ' 更新';
     const search = $('search').value.trim().toLocaleLowerCase('zh-CN');
-    const onlyPending = $('pending-only').checked;
-    const matches = items.filter(item => (!onlyPending || item.learningTaskState === 2)
-      && (!search || `${item.name} ${item.subjectName}`.toLocaleLowerCase('zh-CN').includes(search)));
+    const matches = filterAssignments(items, statusFilter, now)
+      .filter(item => !search || `${item.name} ${item.subjectName}`.toLocaleLowerCase('zh-CN').includes(search));
     $('list-count').textContent = `${matches.length} / ${items.length} 项`;
-    if (!matches.length) list.append(element('p', items.length ? '没有符合筛选条件的作业。' : '本学期暂无作业。', 'muted'));
+    if (!matches.length) list.append(element('p', items.length ? '没有符合当前筛选条件的作业。' : '本学期暂无作业。', 'muted'));
     const frag = document.createDocumentFragment();
     upcoming = nextPending(matches, marks.done, now);
     $('next-pending').hidden = !upcoming;
@@ -448,7 +466,6 @@ function switchAccount(next) {
   uploadLinks.clear();
   submittedPayloads.clear();
   $('search').value = '';
-  $('pending-only').checked = false;
   $('clear-panel').hidden = true;
   void loadReminder();
   resetDetail();
@@ -473,7 +490,7 @@ async function refresh() {
   busy = true;
   controls();
   resetAttachments({ disabled: true });
-  say('sync-status', '正在检查登录并同步作业…');
+  say('sync-status', '正在连接校宝并同步作业…');
   let verified = false;
   try {
     const current = await getAccount();
@@ -506,10 +523,12 @@ async function refresh() {
     try { await writeCache(current, fresh); }
     catch (error) { storageWarning = `本地缓存未保存：${describe(error)}`; }
     renderList();
-    say('sync-status', storageWarning || '作业已同步。', !!storageWarning);
+    const total = Array.isArray(fresh.items) ? fresh.items.length : 0;
+    const pending = Array.isArray(fresh.items) ? fresh.items.filter(item => assignmentStatus(item) === 'pending').length : 0;
+    say('sync-status', storageWarning || `已连接校宝 · 已同步 ${total} 份作业，其中 ${pending} 份待提交。`, !!storageWarning);
   } catch (error) {
     if (error.code === 'auth' || !verified) switchAccount(null);
-    say('sync-status', `${describe(error)}${cache ? ' 当前显示上次同步的缓存。' : ''}`, true);
+    say('sync-status', syncFailure(error, !!cache), true);
   } finally {
     busy = false;
     resetAttachments();
@@ -522,7 +541,7 @@ function selectTask(item) {
   if (task?.id === item.id && localReady) { $('detail-title').focus(); return; }
   resetDetail();
   task = item;
-  if (task.learningTaskState !== 2) say('submit-status', '校宝状态为「' + (states[task.learningTaskState] || '未知') + '」，当前仅供查看。');
+  if (task.learningTaskState !== 2) say('submit-status', '校宝状态为「' + (states[task.learningTaskState] || '未知') + '」，当前不可提交；你仍可查看要求，也可以在本机填写草稿（不会上传）。');
   updateMarks();
   const ticket = epoch;
   const owner = account;
@@ -549,7 +568,7 @@ function selectTask(item) {
       submissionMarker = marker;
       if (marker) say('submit-status', marker.status === 'verified' ? '已有核验成功的提交记录，不会重复提交。可再次只读核验。' : '上次提交结果未确认。请核验提交结果；不会自动重发。', marker.status !== 'verified');
       localReady = true;
-      say('draft-status', text ? '已读取本地草稿。' : '输入后自动保存到此浏览器。');
+  say('draft-status', text ? '已读取本机草稿（不会自动提交）。' : '输入后自动保存在此浏览器，需点击「交这份作业」才会提交。');
       say('queue-status');
       renderQueue();
     } catch (error) {
@@ -621,7 +640,7 @@ async function loadDetail() {
   } catch (error) {
     if (error.code === 'auth') switchAccount(null);
     if (ticket === epoch) say('detail-status', describe(error), true);
-    else if (!account) say('sync-status', describe(error), true);
+    else if (!account) say('sync-status', syncFailure(error, false), true);
   } finally {
     if (ticket === epoch) { detailBusy = false; controls(); }
   }
@@ -674,7 +693,7 @@ async function updateQueue(action) {
   catch (error) {
     if (error.code === 'auth') switchAccount(null);
     if (ticket === epoch) say('queue-status', describe(error), true);
-    else if (!account) say('sync-status', describe(error), true);
+    else if (!account) say('sync-status', syncFailure(error, false), true);
   } finally {
     try {
       if (ticket === epoch) {
@@ -821,7 +840,7 @@ async function prepareSubmission() {
     say('submit-status', preparedClosed ? '尚未交上：学校首次提交已关闭，学校可能拒绝。仍可尝试一次真实提交；核对下方内容、勾选确认，再点“确认尝试截止后提交”。不会自动重试。' : '尚未交上：答案和附件已就绪。核对下方内容、勾选确认，再点“确认交作业”。');
   } catch (error) {
     if (ticket === epoch) say('submit-status', describe(error), true);
-    else say('sync-status', describe(error), true);
+    else say('sync-status', syncFailure(error, false), true);
   } finally { finishAction(); }
 }
 $('prepare-submit').addEventListener('click', () => prepareSubmission());
@@ -857,7 +876,7 @@ $('submit-confirm').addEventListener('click', async () => {
     say('submit-status', `${closed ? '截止后提交已收下。' : ''}已交上（正式提交成功）：学校已确认收到，答案和附件清单均匹配。${submissionTrace()}`);
   } catch (error) {
     if (ticket === epoch) say('submit-status', `${describe(error)}${submissionTrace()}`, true);
-    else say('sync-status', describe(error), true);
+    else say('sync-status', syncFailure(error, false), true);
   } finally { invalidateSubmission(); finishAction(); }
 });
 $('verify-submit').addEventListener('click', async () => {
@@ -889,7 +908,7 @@ $('verify-submit').addEventListener('click', async () => {
       : `学校当前显示${snapshot.state === 2 ? '未提交（尚未交上）' : (states[snapshot.state] || '未知状态')}。${snapshot.closed === true ? '学校首次提交已关闭，截止后提交可能被学校拒绝。' : ''}${submissionMarker ? '上次请求可能仍在处理中，防重锁保留；请稍后再次查询，不会自动重发。' : snapshot.closed === true ? '仍可点击“交这份作业”，核对后确认尝试一次；附件上传成功不代表已交作业。' : '可点击“交这份作业”；附件上传成功不代表已交作业。'}`, !submitted);
   } catch (error) {
     if (ticket === epoch) say('submit-status', describe(error), true);
-    else say('sync-status', describe(error), true);
+    else say('sync-status', syncFailure(error, false), true);
   } finally { finishAction(); }
 });
 
@@ -930,7 +949,13 @@ $('run-probe').addEventListener('click', async () => {
 });
 $('refresh').addEventListener('click', refresh);
 $('search').addEventListener('input', renderList);
-$('pending-only').addEventListener('change', renderList);
+  for (const button of statusButtons()) {
+  button.addEventListener('click', () => {
+    if (!ASSIGNMENT_STATUSES.includes(button.dataset.status)) return;
+    statusFilter = button.dataset.status;
+    renderList();
+  });
+}
 // Remember the chosen sort order so reopening the workspace keeps the user's view.
 {
   const SORT_KEY = 'assosar-a-sort-v1';
@@ -972,7 +997,7 @@ $('draft').addEventListener('input', () => {
   say('draft-status', '正在保存…');
   let write;
   write = draftWrite.then(() => writeDraft(owner, id, text)).then(() => {
-    if (ticket === epoch && draftWrite === write) say('draft-status', '草稿已保存在此浏览器。');
+  if (ticket === epoch && draftWrite === write) say('draft-status', '草稿已保存在此浏览器，尚未提交到学校。');
   }).catch(error => {
     if (ticket === epoch && draftWrite === write) say('draft-status', `草稿未保存：${describe(error)} 请复制到安全位置。`, true);
   }).finally(() => draftWrites.delete(write));
@@ -1006,7 +1031,7 @@ $('clear-confirm').addEventListener('click', async () => {
     } finally { switchAccount(null); }
     say('sync-status', '已清除当前账号的本地数据。按「刷新作业」可重新同步。');
     $('clear-panel').hidden = true;
-  } catch (error) { say('sync-status', describe(error), true); }
+  } catch (error) { say('sync-status', syncFailure(error, false), true); }
   finally { finishAction(); if (!account) $('refresh').focus(); }
 });
 
@@ -1014,7 +1039,6 @@ function openTask(id) {
   const entry = cache?.items.find(item => item.id === String(id));
   if (!entry || busy || !account) return false;
   $('search').value = '';
-  if (entry.learningTaskState !== 2) $('pending-only').checked = false;
   if (task?.id === entry.id) renderList();
   selectTask(entry);
   $('list').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });

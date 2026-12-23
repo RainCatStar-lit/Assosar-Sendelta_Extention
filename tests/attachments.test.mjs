@@ -37,7 +37,7 @@ function deferred() {
 
 function setup(t, {
   items = [task('one')], read = id => detail(`${id}.pdf`), verifyAccount = async () => {},
-  start = async (_, id) => id, search = async () => []
+  start = async (_, id) => id, search = async () => [], getTask
 } = {}) {
   const names = 'subject pending-only include-others preview cancel download select-all actions results status selection'.split(' ');
   const nodes = Object.fromEntries(names.map(name => [name, new Node()]));
@@ -68,7 +68,7 @@ function setup(t, {
     reads.push(id);
     return read(id);
   });
-  const reset = mountAttachments({ getItems: () => items, getAccount: () => owner, verifyAccount });
+  const reset = mountAttachments({ getItems: () => items, getAccount: () => owner, verifyAccount, getTask });
   return {
     nodes, reset, reads, calls,
     chooseSubject(text) { nodes.subject.value = nodes.subject.children.find(option => option.textContent === text).value; nodes.subject.change(); },
@@ -224,4 +224,23 @@ test('account verification failure before downloads leaves them unsubmitted', as
   await nodes.download.click();
   assert.equal(app.calls.length, 0);
   assert.match(nodes.status.textContent, /无法确认当前校宝账号/);
+});
+
+test('lists the open assignment first, then its subject, then the remaining attachments', async (t) => {
+  const items = [
+    task('one', '英语'), task('two', '数学'), task('three', '英语 (A)'),
+    task('four', '物理'), task('five', '数学'), task('six', '物理')
+  ];
+  const app = setup(t, { items, getTask: () => items[4] });
+  await app.nodes.preview.click();
+  const names = app.rows().map(row => row.children[0].children[1].textContent);
+  assert.deepEqual(names, ['five.pdf', 'two.pdf', 'four.pdf', 'six.pdf', 'one.pdf', 'three.pdf']);
+});
+
+test('keeps the original attachment order when no assignment is open', async (t) => {
+  const items = [task('one', '英语'), task('two', '数学'), task('three', '英语')];
+  const app = setup(t, { items });
+  await app.nodes.preview.click();
+  const names = app.rows().map(row => row.children[0].children[1].textContent);
+  assert.deepEqual(names, ['two.pdf', 'one.pdf', 'three.pdf']);
 });

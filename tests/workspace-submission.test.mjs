@@ -251,7 +251,7 @@ test('actual workspace DOM events: editing answer after prepare invalidates cons
   nodes['submit-consent'].checked = true; await nodes['submit-consent'].fire('change');
   assert.equal(nodes['submit-confirm'].disabled, false);
   nodes.draft.value = '修改后的模拟答案'; await nodes.draft.fire('input');
-  await until(() => nodes['draft-status'].textContent === '草稿已保存在此浏览器。', 'edited draft write');
+  await until(() => nodes['draft-status'].textContent === '草稿已保存在此浏览器，尚未提交到学校。', 'edited draft write');
   assert.equal(nodes['submit-review'].hidden, true);
   assert.equal(nodes['submit-consent'].checked, false);
   assert.equal(nodes['submit-confirm'].disabled, true);
@@ -370,7 +370,7 @@ test('actual workspace DOM events: editing closed draft invalidates review and c
   assert.equal(nodes['submit-confirm'].disabled, false);
   const draft = '编辑后的物理草稿';
   nodes.draft.value = draft; await nodes.draft.fire('input');
-  await until(() => nodes['draft-status'].textContent === '草稿已保存在此浏览器。', 'edited late draft write');
+  await until(() => nodes['draft-status'].textContent === '草稿已保存在此浏览器，尚未提交到学校。', 'edited late draft write');
   assert.equal(nodes['submit-review'].hidden, true);
   assert.equal(nodes['submit-consent'].checked, false);
   assert.equal(nodes['submit-confirm'].disabled, true);
